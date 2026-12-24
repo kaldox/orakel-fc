@@ -112,3 +112,35 @@ def test_migration_backfill_zieht_alte_zeilen_ohne_competition_id_nach(app, comp
 
         db.session.refresh(m)
         assert m.competition_id == competition.id
+
+
+def test_umstieg_traegt_bestehende_spieler_ein(app):
+    """Datenbank von vor den Turnieren: Spieler:innen, aber noch kein Turnier."""
+    import app as app_module
+
+    db.session.add_all([Player(name="spielt", pw_hash="x", plays=True),
+                        Player(name="pausiert", pw_hash="x", plays=False)])
+    Competition.query.delete()
+    db.session.commit()
+
+    default = app_module._migrate_to_competitions()
+
+    rows = Membership.query.filter_by(competition_id=default.id).all()
+    names = {db.session.get(Player, m.player_id).name: m.plays for m in rows}
+    assert names == {"spielt": True, "pausiert": False}  # Admin bleibt draussen
+
+
+def test_neustart_traegt_niemanden_ins_erste_turnier_ein(app, competition, second_competition):
+    """seed() laeuft bei jedem Start. Wer nur in einem anderen Turnier spielt,
+    darf dadurch nicht in der Tabelle des ersten landen."""
+    import app as app_module
+
+    p = Player(name="nur-pokal", pw_hash="x", plays=True)
+    db.session.add(p)
+    db.session.commit()
+    db.session.add(Membership(player_id=p.id, competition_id=second_competition.id, plays=True))
+    db.session.commit()
+
+    app_module.seed()
+
+    assert [m.competition_id for m in Membership.query.filter_by(player_id=p.id)] == [second_competition.id]

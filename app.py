@@ -106,8 +106,10 @@ def _migrate_to_competitions():
        SQLite-Dateien haben diese Spalte noch nicht).
     2. Genau eine Default-Competition sicherstellen (aus LEAGUE_NAME).
     3. Alle Zeilen ohne competition_id auf dieses Default-Turnier ziehen.
-    4. Jede:n bestehende:n Spieler:in (Player.plays) als Membership in
-       diesem Turnier eintragen.
+    4. Nur beim Umstieg selbst: jede:n bestehende:n Spieler:in (Player.plays)
+       als Membership in diesem Turnier eintragen. Bei spaeteren Starts nicht
+       mehr, sonst waeren abgemeldete Bots und Leute aus anderen Turnieren
+       nach jedem Neustart wieder dabei.
     """
     with db.engine.connect() as conn:
         for table in _COMPETITION_TABLES:
@@ -123,17 +125,15 @@ def _migrate_to_competitions():
         default = Competition(slug=slugify(LEAGUE_NAME), name=LEAGUE_NAME, format=fmt,
                               matchday_label=labels["matchday_label"], stage_label=labels["stage_label"])
         db.session.add(default)
-        db.session.commit()
+        db.session.flush()  # vergibt die id, gespeichert wird alles zusammen unten
+        already = {m.player_id for m in Membership.query.filter_by(competition_id=default.id).all()}
+        for p in Player.query.all():
+            if not p.is_admin and p.id not in already:
+                db.session.add(Membership(player_id=p.id, competition_id=default.id, plays=p.plays))
 
     for table in _COMPETITION_TABLES:
         db.session.execute(text("UPDATE %s SET competition_id = :cid WHERE competition_id IS NULL" % table),
                            {"cid": default.id})
-    db.session.commit()
-
-    already = {m.player_id for m in Membership.query.filter_by(competition_id=default.id).all()}
-    for p in Player.query.all():
-        if not p.is_admin and p.id not in already:
-            db.session.add(Membership(player_id=p.id, competition_id=default.id, plays=p.plays))
     db.session.commit()
     return default
 

@@ -69,6 +69,13 @@ def test_bots_ueber_admin_an_und_abmelden(app, admin_login, competition):
     assert BOTS["random"]["name"] not in html
 
 
+def test_abgewaehlte_bots_bleiben_nach_neustart_aus(app, admin_login, competition):
+    import app as app_module
+    admin_login.post("/admin/solo", data={"action": "bots", "bot": ["form"]})
+    app_module.seed()  # laeuft bei jedem Start der App
+    assert active_bot_strategies(competition) == {"form"}
+
+
 def test_ensure_bot_legt_jeden_bot_nur_einmal_an(app):
     a = ensure_bot("home")
     b = ensure_bot("home")

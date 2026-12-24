@@ -43,7 +43,7 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
   offenen Spieltage (bei einer ganzen Bundesliga-Saison 36 statt 306 Spiele), alle per Link.
 - `ORAKEL_BIND` in der `.env` legt fest, wo der Container lauscht (Standard
   `127.0.0.1:8090`; z. B. `8096` zum Ausprobieren im Heimnetz).
-- 38 neue Tests (117 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
+- 41 neue Tests (120 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
   Joker-Regeln, Zeitzone, Navigation.
 
 ### Behoben
@@ -59,6 +59,8 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 - Comeback-Joker: Die Regel „nur untere Tabellenhälfte“ stand in der Beschreibung, wurde
   aber nicht geprüft. Jetzt durchgesetzt.
 - Sabotage nur noch gegen Mitspielende desselben Turniers.
+- **Neustart trug alle ins erste Turnier ein:** Wer dort abgemeldet war oder nur in einem
+  anderen Turnier spielt, stand nach jedem Start der App wieder in der Tabelle.
 - **Einführung beim ersten Login** öffnet sich wieder, und die mobile Leiste markiert den
   aktiven Tab. Die Vorlage verglich mit veralteten Routennamen, beides tat deshalb nichts.
 - **Tests leerten die Datenbank in `DATA_DIR`:** Die Umstellung auf eine In-Memory-Datenbank
