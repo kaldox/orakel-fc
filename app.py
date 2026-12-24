@@ -150,6 +150,8 @@ _ADDED_COLUMNS = [
     ("competition", "feed_auto", "BOOLEAN DEFAULT 0"),
     ("competition", "feed_synced_at", "DATETIME"),
     ("competition", "feed_status", "VARCHAR(300)"),
+    ("competition", "feed_ignored", "TEXT"),
+    ("match", "feed_state", "TEXT"),
 ]
 
 

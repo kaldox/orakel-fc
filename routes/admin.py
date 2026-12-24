@@ -109,6 +109,7 @@ def admin_feed():
         comp.feed_league = None
         comp.feed_auto = False
         comp.feed_status = None
+        comp.feed_ignored = None  # wieder eingeschaltet kommen geloeschte Spiele zurueck
         db.session.commit()
         flash(t("Automatik ausgeschaltet. Bereits geholte Spiele bleiben."), "ok")
         return redirect(url_for("admin.admin_matches"))
@@ -266,6 +267,8 @@ def admin_matches():
         if action == "delete":
             m = db.session.get(Match, int(request.form["id"]))
             if m and m.competition_id == comp.id:
+                if m.ext_id:
+                    comp.feed_ignored = " ".join((comp.feed_ignored or "").split() + [m.ext_id])
                 Tip.query.filter_by(match_id=m.id).delete()
                 db.session.delete(m); db.session.commit()
             return redirect(url_for("admin.admin_matches"))

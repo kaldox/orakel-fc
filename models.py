@@ -72,6 +72,9 @@ class Competition(db.Model):
     feed_auto = db.Column(db.Boolean, default=False)
     feed_synced_at = db.Column(db.DateTime)
     feed_status = db.Column(db.String(300))
+    # Hier geloeschte Spiele (Match.ext_id, durch Leerzeichen getrennt), damit der
+    # naechste Abgleich sie nicht wieder anlegt.
+    feed_ignored = db.Column(db.Text)
 
 
 class Membership(db.Model):
@@ -99,6 +102,10 @@ class Match(db.Model):
     # ID des Spiels in der externen Quelle (z.B. "oldb:83221"), damit
     # Verschiebungen und Ergebnisse dem richtigen Spiel zugeordnet werden.
     ext_id = db.Column(db.String(40))
+    # JSON: was die Quelle zuletzt gemeldet hat (home, away, kickoff) und welches
+    # Ergebnis der Abgleich zuletzt geschrieben hat (score). Daran erkennt feeds.py
+    # den Unterschied zwischen "Quelle geaendert" und "von Hand geaendert".
+    feed_state = db.Column(db.Text)
 
     @property
     def has_result(self):

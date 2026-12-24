@@ -58,6 +58,8 @@
     <button class="btn sec sm" name="action" value="sync">{{ t("Jetzt abgleichen") }}</button>
     <button class="btn sec sm" name="action" value="off" onclick="return confirm('{{ t('Automatik ausschalten? Bereits geholte Spiele bleiben.') }}')">{{ t("Automatik aus") }}</button>
   </form>
+  {% elif comp.feed_status %}
+  <p class="small muted" style="margin:10px 0 0">{{ comp.feed_status }}</p>
   {% endif %}
 </div>
 

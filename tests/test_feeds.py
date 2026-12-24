@@ -4,11 +4,12 @@ Tests fuer den automatischen Spielplan/Ergebnis-Abgleich (feeds.py).
 Ohne Netzwerk: OpenLigaDB-Antworten sind hier nachgebaut (Struktur wie die
 echte API, Stand 2026-11).
 """
+import threading
 from datetime import datetime, timedelta
 
 import feeds
 from extensions import db
-from models import Match, now_local, utcnow
+from models import Competition, Match, now_local, utcnow
 
 
 def oldb_match(mid, home, away, utc, group="9. Spieltag", order=9, finished=False, results=()):
@@ -71,19 +72,27 @@ def _feed(competition):
     db.session.commit()
 
 
+def _sync(competition, *matches):
+    """Abgleich mit diesen Spielen. Liefert die Zaehler, die nicht null sind, bzw. None."""
+    stats = feeds.sync_competition(competition, fetcher=lambda league, season: list(matches))
+    return stats and {k: n for k, n in stats.items() if n}
+
+
+def _match(mid):
+    return Match.query.filter_by(ext_id="oldb:%d" % mid).one()
+
+
 def test_erster_abgleich_legt_spielplan_an_und_traegt_ergebnisse_ein(app, competition):
     _feed(competition)
     data = [oldb_match(10, "Bayern", "Dortmund", "2026-11-01T14:30:00Z", finished=True,
                        results=[HT + (1, 0), FT + (3, 1)]),
             oldb_match(11, "Köln", "Mainz", "2026-11-08T14:30:00Z")]
-    stats = feeds.sync_competition(competition, fetcher=lambda league, season: data)
-    assert stats == {"added": 2, "moved": 0, "results": 1, "conflicts": 0}
-    done = Match.query.filter_by(ext_id="oldb:10").one()
+    assert _sync(competition, *data) == {"added": 2, "results": 1}
+    done = _match(10)
     assert (done.home_goals, done.away_goals, done.finished) == (3, 1, True)
     assert competition.feed_status == "2 Spiele neu, 1 Ergebnisse eingetragen"
     # Zweiter Lauf mit denselben Daten: nichts doppelt
-    stats = feeds.sync_competition(competition, fetcher=lambda league, season: data)
-    assert stats == {"added": 0, "moved": 0, "results": 0, "conflicts": 0}
+    assert _sync(competition, *data) == {}
     assert Match.query.filter_by(competition_id=competition.id).count() == 2
 
 
@@ -113,6 +122,160 @@ def test_von_hand_angelegtes_spiel_wird_verknuepft_statt_doppelt_angelegt(app, c
         oldb_match(30, "A", "B", "2026-11-08T14:30:00Z")])
     assert stats["added"] == 0
     assert manual.ext_id == "oldb:30"
+
+
+def test_korrektur_und_annullierung_der_quelle_kommen_an(app, competition):
+    _feed(competition)
+
+    def played(*score):
+        return oldb_match(50, "A", "B", "2026-11-01T14:30:00Z", finished=True, results=[FT + score])
+    _sync(competition, played(3, 3))
+    assert _sync(competition, played(4, 5)) == {"corrected": 1}
+    assert (_match(50).home_goals, _match(50).away_goals) == (4, 5)
+    assert _sync(competition, oldb_match(50, "A", "B", "2026-11-01T14:30:00Z")) == {"corrected": 1}
+    assert _match(50).has_result is False and _match(50).home_goals is None
+    assert _sync(competition, played(0, 2)) == {"results": 1}
+    # Beendet, aber (noch) ohne lesbares Ergebnis: das vorhandene bleibt.
+    assert _sync(competition, oldb_match(50, "A", "B", "2026-11-01T14:30:00Z", finished=True)) == {}
+    assert (_match(50).home_goals, _match(50).away_goals) == (0, 2)
+
+
+def test_von_hand_geaendertes_oder_geleertes_ergebnis_bleibt(app, admin_login, competition):
+    _feed(competition)
+    data = [oldb_match(mid, "A%d" % mid, "B", "2026-11-01T14:30:00Z", finished=True, results=[FT + (2, 1)])
+            for mid in (51, 52)]
+    _sync(competition, *data)
+    admin_login.post("/admin/result/%d" % _match(51).id, data={"home_goals": "0", "away_goals": "2"})
+    admin_login.post("/admin/result/%d" % _match(52).id, data={"home_goals": "", "away_goals": ""})
+    assert _sync(competition, *data) == {"conflicts": 2}
+    assert (_match(51).home_goals, _match(51).away_goals) == (0, 2)
+    assert _match(52).has_result is False
+
+
+def test_von_hand_gesetzte_anstosszeit_bleibt_bis_die_quelle_verschiebt(app, competition):
+    _feed(competition)
+    _sync(competition, oldb_match(53, "A", "B", "2027-02-27T14:30:00Z"))
+    _match(53).kickoff = datetime(2027, 2, 26, 20, 30)
+    db.session.commit()
+    assert _sync(competition, oldb_match(53, "A", "B", "2027-02-27T14:30:00Z")) == {}
+    assert _match(53).kickoff == datetime(2027, 2, 26, 20, 30)
+    assert _sync(competition, oldb_match(53, "A", "B", "2027-03-02T19:30:00Z")) == {"moved": 1}
+    assert _match(53).kickoff == datetime(2027, 3, 2, 20, 30)
+
+
+def test_platzhalter_werden_durch_die_echten_teams_ersetzt(app, competition):
+    _feed(competition)
+    _sync(competition, oldb_match(54, "Sieger HF 1", "Sieger HF 2", "2027-05-22T18:00:00Z"))
+    assert _sync(competition, oldb_match(54, "Köln", "Mainz", "2027-05-22T18:00:00Z")) == {"renamed": 1}
+    assert (_match(54).home, _match(54).away) == ("Köln", "Mainz")
+
+
+def test_geloeschtes_spiel_kommt_nicht_wieder(app, admin_login, competition):
+    _feed(competition)
+    data = [oldb_match(55, "A", "B", "2026-11-08T14:30:00Z"), oldb_match(56, "C", "D", "2026-11-08T14:30:00Z")]
+    _sync(competition, *data)
+    admin_login.post("/admin/matches", data={"action": "delete", "id": _match(55).id})
+    assert _sync(competition, *data) == {}
+    assert [m.home for m in Match.query.all()] == ["C"]
+    # Von Hand neu angelegt, bekommt es seine Ergebnisse wieder von der Quelle.
+    admin_login.post("/admin/matches", data={"home": "A", "away": "B", "kickoff": "2026-11-08T15:30"})
+    assert _sync(competition, *data) == {} and _match(55).home == "A"
+    # Automatik aus und neu einschalten holt geloeschte Spiele zurueck.
+    admin_login.post("/admin/matches", data={"action": "delete", "id": _match(55).id})
+    admin_login.post("/admin/feed", data={"action": "off"})
+    _feed(competition)
+    assert _sync(competition, *data) == {"added": 1}
+
+
+def test_unlesbare_eintraege_werden_uebersprungen(app, competition):
+    _feed(competition)
+    ohne_datum = dict(oldb_match(57, "A", "B", "2026-11-08T14:30:00Z"), matchDateTime=None, matchDateTimeUTC=None)
+    jahr_9999 = oldb_match(70, "A", "B", "9999-12-31T23:59:00Z")
+    ohne_tore = oldb_match(58, "C", "D", "2026-11-01T14:30:00Z", finished=True, results=[("Unknown", "Endergebnis", None, None)])
+    mit_versatz = dict(oldb_match(59, "E", "F", ""), matchDateTime="2026-11-08T15:30:00+01:00")
+    assert _sync(competition, None, ohne_datum, jahr_9999, ohne_tore, mit_versatz) == {"added": 2}
+    assert _match(58).has_result is False
+    assert _match(59).kickoff == datetime(2026, 11, 8, 15, 30)
+
+
+def test_andere_saison_wird_nicht_dazugemischt(app, competition):
+    """Neue Saison im selben Turnier: Beide Spielplaene haetten Spieltage 1 bis 34."""
+    _feed(competition)
+    _sync(competition, oldb_match(60, "A", "B", "2026-11-08T14:30:00Z"))
+    assert _sync(competition, oldb_match(61, "A", "B", "2027-08-21T18:30:00Z")) is None
+    assert Match.query.count() == 1
+    assert "anderen Liga oder Saison" in competition.feed_status
+    assert competition.feed_league is None and competition.feed_auto is False
+
+
+def test_spielplan_mit_anderen_teamnamen_wird_nicht_verdoppelt(app, admin_login, competition):
+    """Von Hand oder aus openfootball importiert, dort heissen Vereine anders."""
+    _feed(competition)
+    for home, away in (("Real Madrid CF", "Arsenal FC"), ("Ajax", "Benfica")):
+        db.session.add(Match(competition_id=competition.id, home=home, away=away, kickoff=datetime(2026, 11, 4, 21, 0)))
+    db.session.commit()
+    data = [oldb_match(62, "Real Madrid", "Arsenal", "2026-11-04T20:00:00Z"),
+            oldb_match(63, "Ajax", "Benfica", "2026-11-04T20:00:00Z")]
+    assert _sync(competition, *data) is None
+    assert Match.query.count() == 2 and Match.query.filter(Match.ext_id.isnot(None)).count() == 0
+    assert competition.feed_status.startswith("Fehler: Nichts übernommen, Automatik aus. 1 vorhandene Spiele")
+    assert "Real Madrid CF – Arsenal FC, dort Real Madrid – Arsenal" in competition.feed_status
+    assert "Real Madrid CF – Arsenal FC" in admin_login.get("/admin/matches").get_data(as_text=True).split("<table>")[0]
+    # Namen angeglichen: Jetzt passt der Spielplan.
+    Match.query.filter_by(home="Real Madrid CF").one().home = "Real Madrid"
+    Match.query.filter_by(home="Real Madrid").one().away = "Arsenal"
+    _feed(competition)
+    assert _sync(competition, *data) == {}
+    assert Match.query.filter(Match.ext_id.isnot(None)).count() == 2
+
+
+def test_neue_kennung_in_der_quelle_verdoppelt_nichts(app, competition):
+    _feed(competition)
+    _sync(competition, oldb_match(64, "A", "B", "2026-11-01T14:30:00Z", finished=True, results=[FT + (1, 0)]),
+          oldb_match(65, "C", "D", "2026-11-01T14:30:00Z"))
+    assert _sync(competition, oldb_match(66, "A", "B", "2026-11-01T14:30:00Z", finished=True, results=[FT + (1, 1)]),
+                 oldb_match(65, "C", "D", "2026-11-01T14:30:00Z")) == {"corrected": 1}
+    assert Match.query.count() == 2 and _match(66).away_goals == 1
+
+
+def test_zwei_abgleiche_gleichzeitig_legen_nichts_doppelt_an(app, competition):
+    """Hintergrund-Job und "Jetzt abgleichen" im selben Moment."""
+    _feed(competition)
+    cid, both_fetched = competition.id, threading.Barrier(2)
+    data = [oldb_match(100 + i, "H%d" % i, "G%d" % i, "2026-11-08T14:30:00Z") for i in range(60)]
+
+    def fetcher(league, season):
+        both_fetched.wait(10)
+        return data
+
+    def run():
+        with app.app_context():
+            feeds.sync_competition(db.session.get(Competition, cid), fetcher=fetcher)
+    threads = [threading.Thread(target=run) for _ in range(2)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert Match.query.count() == 60
+
+
+def test_waehrend_des_abrufs_ausgeschaltet(app, competition):
+    """Die Antwort gehoert dann zu einer Einstellung, die nicht mehr gilt."""
+    _feed(competition)
+    cid = competition.id
+
+    def fetcher(league, season):
+        def switch_off():
+            with app.app_context():
+                c = db.session.get(Competition, cid)
+                c.feed_league, c.feed_auto, c.feed_status = None, False, None
+                db.session.commit()
+        th = threading.Thread(target=switch_off)
+        th.start()
+        th.join()
+        return [oldb_match(67, "A", "B", "2026-11-08T14:30:00Z")]
+    assert feeds.sync_competition(competition, fetcher=fetcher) is None
+    assert Match.query.count() == 0 and competition.feed_status is None
 
 
 def test_quelle_nicht_erreichbar_landet_im_status(app, competition):
