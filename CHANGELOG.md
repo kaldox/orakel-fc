@@ -69,6 +69,11 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 - Spieltage in der Joker-Auswahl numerisch sortiert (1, 2, …, 10 statt 1, 10, 2).
 
 ### Geändert
+- README auf Deutsch und Englisch neu geschrieben, mit aktuellen Screenshots. Ergänzt ist
+  der fehlende Schritt `docker network create proxy`, ohne den der erste Start abbrach.
+- Betriebsanleitung: Port-Angaben und Cron-Zeile für das Backup korrigiert.
+- Dependabot meldet einmal im Monat neue Versionen von Python-Paketen, GitHub Actions und
+  dem Docker-Basis-Image.
 - CI: `actions/checkout` v4 → v7 und `actions/setup-python` v5 → v7. Beide laufen auf
   Node.js 24; GitHub hatte vor dem auslaufenden Node.js 20 gewarnt.
 
