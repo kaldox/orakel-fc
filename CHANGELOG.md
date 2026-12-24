@@ -9,7 +9,7 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 
 | Version | Datum | Das Wichtigste |
 |---|---|---|
-| [1.4.0](#140--2026-12-24) | 2026-12-24 | Solo-Modus mit Computer-Gegnern, Spielplan & Ergebnisse automatisch (OpenLigaDB), Tipp-Sperre in Ortszeit, Joker-Regeln abgesichert |
+| [1.4.0](#140--2026-12-24) | 2026-12-24 | Solo-Modus mit Computer-Gegnern, Spielplan & Ergebnisse automatisch (OpenLigaDB), Tipp-Sperre in Ortszeit, Joker-Regeln und Sitzungen abgesichert |
 | [1.3.3](#133--2026-11-05) | 2026-11-05 | Container ohne root, Flask-WTF 1.3.0, Docker-Test in der CI, Doku aufgeräumt |
 | [1.3.2](#132--2026-09-26) | 2026-09-26 | gunicorn-Sicherheitsupdate, Start-Test in der CI |
 | [1.3.1](#131--2026-09-02) | 2026-09-02 | Sicherheitsrichtlinie, Beitragsleitfaden, CI mit allen Tests |
@@ -23,6 +23,22 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 
 ## [1.4.0] – 2026-12-24
 
+**Vor dem Update** ein Backup ziehen und in der `.env` nachsehen, ob bei `SECRET_KEY` ein
+eigener Wert steht. Mit dem Beispielwert startet die App nicht mehr. Nach dem Update melden
+sich alle einmal neu an.
+
+### Sicherheit
+- **Gelöschte Konten wirkten nach:** SQLite vergibt die Nummer einer gelöschten Person neu.
+  Das nächste Konto erbte deren Tipps, Joker und Punkte, und deren alte Sitzung galt auch
+  für das neue Konto. Beim Löschen geht jetzt alles mit. Reste aus früheren Versionen räumt
+  der erste Start auf.
+- Ein neues Passwort beendet alle anderen Sitzungen der Person.
+- Wer aus dem einzigen aktiven Turnier entfernt wurde, konnte dort weiter tippen und Joker
+  gegen andere einsetzen.
+- Kein Start mehr mit den Beispielwerten für `SECRET_KEY` und `ADMIN_PASSWORD` aus
+  `.env.example`. Sie stehen im öffentlichen Repo, und mit dem Schlüssel lässt sich eine
+  Admin-Sitzung fälschen.
+
 ### Hinzugefügt
 - **Solo-Modus:** Unter Admin → „Solo & Computer-Gegner“ kann die Spielleitung selbst
   mitspielen (eigene Mitgliedschaft im Turnier, kein zweites Konto nötig) und
@@ -33,34 +49,51 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
   zählen nicht zur „Tipp der Gruppe“. Ihre Tipps stehen nach Anpfiff im Info-Panel.
 - **Spielplan & Ergebnisse automatisch** von OpenLigaDB (frei, ohne API-Schlüssel):
   Bundesliga, 2. und 3. Liga, DFB-Pokal, Champions League als Vorauswahl, jedes andere
-  OpenLigaDB-Kürzel frei eintragbar. Holt den Spielplan, übernimmt Verschiebungen und
-  trägt Ergebnisse nach (nach Verlängerung, ohne Elfmeterschießen). Von Hand
-  eingetragene Ergebnisse werden nie überschrieben, Abweichungen stehen im Status.
-  Bereits vorhandene Spiele werden über Teams + Datum verknüpft statt doppelt angelegt.
+  OpenLigaDB-Kürzel frei eintragbar. Holt den Spielplan, trägt Ergebnisse nach (nach
+  Verlängerung, ohne Elfmeterschießen) und übernimmt Verschiebungen, Korrekturen und die
+  Teams von K.-o.-Spielen, sobald sie feststehen. Was die Spielleitung von Hand ändert,
+  bleibt, Abweichungen stehen im Status. Vorhandene Spiele werden über Teams + Datum
+  verknüpft statt doppelt angelegt, gelöschte kommen nicht wieder. Je Turnier gilt ein
+  Wettbewerb in einer Saison: Passt ein Spielplan nicht dazu, wird nichts übernommen.
 - Hintergrund-Job (Thread im gunicorn-Worker, alle 5 Minuten) für Bot-Tipps und
   Ergebnis-Abgleich; `ORAKEL_JOBS=0` schaltet ihn ab.
-- Tippen-Seite zeigt standardmäßig nur den letzten abgeschlossenen und die nächsten drei
-  offenen Spieltage (bei einer ganzen Bundesliga-Saison 36 statt 306 Spiele), alle per Link.
+- Tippen-Seite zeigt standardmäßig nur den zuletzt gespielten und die nächsten drei
+  Spieltage (bei einer ganzen Bundesliga-Saison 36 statt 306 Spiele), alle per Link.
 - `ORAKEL_BIND` in der `.env` legt fest, wo der Container lauscht (Standard
   `127.0.0.1:8090`; z. B. `8096` zum Ausprobieren im Heimnetz).
-- 41 neue Tests (120 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
-  Joker-Regeln, Zeitzone, Navigation.
+- „Gespielte Joker“ zeigt der Spielleitung, wann ein Joker eingesetzt wurde.
+- 91 neue Tests (170 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
+  Joker-Regeln, Sitzungen, gelöschte Konten, Zeitzone, Navigation.
 
 ### Behoben
 - **Tipp-Sperre 1–2 Stunden zu spät:** Anstoßzeiten sind Schweizer Zeit, der Container
   lief aber in UTC – Tipps blieben nach dem Anpfiff noch offen. Die App rechnet jetzt
   immer in `APP_TIMEZONE` (Standard Europe/Zurich), unabhängig von der Systemzeit.
   Neue Abhängigkeit `tzdata`.
-- **Spieltag-Joker rückwirkend einsetzbar:** Verdreifacher, Glücksjoker, Schutzschild
-  und Sabotage ließen sich für schon gespielte Spieltage zünden (z. B. ×3 auf den
+- **All-In-Joker legte die Tabelle lahm:** Stand am selben Spieltag schon ein anderes
+  Ergebnis fest, das des All-In-Spiels aber noch nicht, zeigte die Startseite allen nur
+  „Internal Server Error“.
+- **Risiko-Tipp nach dem Anpfiff loswerden:** Wer nach einem falschen Risiko-Tipp einen
+  neuen für denselben Spieltag abgab, bekam die 4 Minuspunkte zurück. Ab Anpfiff bleibt er
+  jetzt stehen.
+- **Spieltag-Joker rückwirkend einsetzbar:** Verdreifacher, Glücksjoker, Schutzschild,
+  Sabotage und All-In ließen sich für schon gespielte Spieltage zünden (z. B. ×3 auf den
   eigenen besten Spieltag). Jetzt nur noch für Spieltage, an denen noch kein Spiel
-  angepfiffen ist; Spiel-Joker nur vor Anpfiff (auch serverseitig geprüft, nicht nur in
+  angepfiffen ist; Verdoppler nur vor Anpfiff (auch serverseitig geprüft, nicht nur in
   der Auswahlliste).
 - Comeback-Joker: Die Regel „nur untere Tabellenhälfte“ stand in der Beschreibung, wurde
   aber nicht geprüft. Jetzt durchgesetzt.
 - Sabotage nur noch gegen Mitspielende desselben Turniers.
+- Mehrere gleichzeitige Klicks setzten einen Joker öfter ein als erlaubt.
+- Gleich viele Punkte ergeben denselben Rang. Vorher stand vorne, wer zuerst angelegt wurde.
+- „Nur Tippspiel“ blendete Joker, Missionen und Challenges aus, zählte sie aber weiter. In
+  diesem Modus kann sich die Tabelle durch das Update ändern.
 - **Neustart trug alle ins erste Turnier ein:** Wer dort abgemeldet war oder nur in einem
   anderen Turnier spielt, stand nach jedem Start der App wieder in der Tabelle.
+- Der Haken „Spielt mit?“ beim Anlegen einer Person hatte keine Wirkung.
+- Ausgeschaltete Challenges standen weiter auf der Seite.
+- „Passwort ändern“ gab es nur auf Deutsch.
+- Ein Doppelklick auf „Anlegen“ endete mit „Internal Server Error“.
 - **Einführung beim ersten Login** öffnet sich wieder, und die mobile Leiste markiert den
   aktiven Tab. Die Vorlage verglich mit veralteten Routennamen, beides tat deshalb nichts.
 - **Tests leerten die Datenbank in `DATA_DIR`:** Die Umstellung auf eine In-Memory-Datenbank
@@ -74,6 +107,10 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 - README auf Deutsch und Englisch neu geschrieben, mit aktuellen Screenshots. Ergänzt ist
   der fehlende Schritt `docker network create proxy`, ohne den der erste Start abbrach.
 - Betriebsanleitung: Port-Angaben und Cron-Zeile für das Backup korrigiert.
+- Admin-Seiten führen ohne Anmeldung zum Login statt zu „Forbidden“.
+- `import_helper.py` richtet sich nach `APP_TIMEZONE`, wenn die Variable gesetzt ist.
+- `PORT` steht nicht mehr in `.env.example`. Im Container gilt immer 8090, den Port nach
+  außen ändert `ORAKEL_BIND`.
 - Dependabot meldet einmal im Monat neue Versionen von Python-Paketen, GitHub Actions und
   dem Docker-Basis-Image.
 - CI: `actions/checkout` v4 → v7 und `actions/setup-python` v5 → v7. Beide laufen auf

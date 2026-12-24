@@ -63,12 +63,12 @@ Während der Saison verteilst du geheime Missionen unter **Missionen zuweisen**,
 | „Überraschung“ (markiert die Spielleitung) mit richtiger Tendenz | +3 |
 | Risiko-Tipp | ×2 oder −4 |
 
-Dazu kommen Punkte aus Jokern, Missionen, Challenges und Anpassungen. Awards sind Ehrentitel ohne Punkte. Nach einer Verlängerung zählt deren Ergebnis, das Elfmeterschießen nicht.
+Dazu kommen Punkte aus Jokern, Missionen, Challenges und Anpassungen. Awards sind Ehrentitel ohne Punkte. Nach einer Verlängerung zählt deren Ergebnis, das Elfmeterschießen nicht. Gleich viele Punkte ergeben denselben Rang.
 
 <details>
 <summary>Effekte für eigene Joker</summary>
 
-Wer im Katalog einen Joker anlegt, wählt einen dieser Effekte. Die App rechnet ihn selbst aus.
+Wer im Katalog einen Joker anlegt, wählt einen dieser Effekte. Die App rechnet ihn selbst aus. Den Verdoppler kann man bis zum Anpfiff des Spiels setzen, All-In und die Joker für einen Spieltag nur, solange an diesem Spieltag noch kein Spiel begonnen hat.
 
 | Effekt | Wirkung |
 |---|---|
@@ -85,7 +85,7 @@ Wer im Katalog einen Joker anlegt, wählt einen dieser Effekte. Die App rechnet 
 
 ## Wettbewerbe
 
-Zur Auswahl stehen Bundesliga, 2. und 3. Liga, DFB-Pokal und Champions League. Alles Weitere geht über das [OpenLigaDB-Kürzel](https://api.openligadb.de/getavailableleagues), zum Beispiel `uel2026` für die Europa League oder `uecl2026` für die Conference League.
+Zur Auswahl stehen Bundesliga, 2. und 3. Liga, DFB-Pokal und Champions League. Alles Weitere geht über das [OpenLigaDB-Kürzel](https://api.openligadb.de/getavailableleagues), zum Beispiel `uel2026` für die Europa League oder `uecl2026` für die Conference League. Ein Turnier gehört zu einem Wettbewerb in einer Saison. Für die nächste legst du ein neues an.
 
 Fehlt ein Wettbewerb dort, lässt sich der Spielplan unter **Spiele & Ergebnisse** als JSON einfügen:
 
@@ -95,7 +95,7 @@ Fehlt ein Wettbewerb dort, lässt sich der Spielplan unter **Spiele & Ergebnisse
 ]
 ```
 
-`home`, `away` und `kickoff` sind Pflicht, `matchday`, `stage` und `knockout` freiwillig. Für Welt- und Europameisterschaften erzeugt `import_helper.py` die Datei aus den Daten von [openfootball](https://github.com/openfootball), mit Anstoßzeiten in Schweizer Zeit:
+`home`, `away` und `kickoff` sind Pflicht, `matchday`, `stage` und `knockout` freiwillig. Für Welt- und Europameisterschaften erzeugt `import_helper.py` die Datei aus den Daten von [openfootball](https://github.com/openfootball), mit Anstoßzeiten in Schweizer Zeit. Für eine andere Zeitzone stellst du dem Befehl zum Beispiel `APP_TIMEZONE=Europe/London` voran.
 
 ```bash
 python3 import_helper.py --list
@@ -106,7 +106,7 @@ python3 import_helper.py --competition euro2028
 
 Nur hinter einem Reverse-Proxy mit HTTPS und mit `COOKIE_SECURE=1` in der `.env`. Die [Betriebsanleitung](BETRIEB.md) zeigt das mit Nginx Proxy Manager, dazu Backups, Wiederherstellung und Fehlersuche. Für ein nginx direkt auf dem Server liegt [orakel-fc.nginx.conf](orakel-fc.nginx.conf) bei.
 
-Alle Daten liegen in `data/orakel.db`. Ein Update lässt sie unverändert:
+Alle Daten liegen in `data/orakel.db` und bleiben bei einem Update erhalten:
 
 ```bash
 git pull

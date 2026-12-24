@@ -63,12 +63,12 @@ During the season you hand out secret missions under **Assign missions**, enter 
 | "Surprise" (flagged by the admin) with correct tendency | +3 |
 | Risk pick | ×2 or −4 |
 
-Points from jokers, missions, challenges and adjustments are added on top. Awards are honorary titles without points. The score after extra time counts, a penalty shoot-out does not.
+Points from jokers, missions, challenges and adjustments are added on top. Awards are honorary titles without points. The score after extra time counts, a penalty shoot-out does not. Players with equal points share a rank.
 
 <details>
 <summary>Effects for your own jokers</summary>
 
-When you create a joker in the catalog, you pick one of these effects. The app calculates it for you.
+When you create a joker in the catalog, you pick one of these effects. The app calculates it for you. The doubler can be played until its match kicks off, all-in and the matchday jokers only before the first kick-off of that matchday.
 
 | Effect | What it does |
 |---|---|
@@ -85,7 +85,7 @@ When you create a joker in the catalog, you pick one of these effects. The app c
 
 ## Competitions
 
-Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal and Champions League are available from a list. For anything else enter the [OpenLigaDB shortcut](https://api.openligadb.de/getavailableleagues), for example `uel2026` for the Europa League or `uecl2026` for the Conference League.
+Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal and Champions League are available from a list. For anything else enter the [OpenLigaDB shortcut](https://api.openligadb.de/getavailableleagues), for example `uel2026` for the Europa League or `uecl2026` for the Conference League. A tournament belongs to one competition in one season. For the next season, add a new one.
 
 If a competition is missing there, paste the schedule as JSON under **Matches & results**:
 
@@ -95,7 +95,7 @@ If a competition is missing there, paste the schedule as JSON under **Matches & 
 ]
 ```
 
-`home`, `away` and `kickoff` are required, `matchday`, `stage` and `knockout` are optional. For World Cups and Euros, `import_helper.py` creates the file from [openfootball](https://github.com/openfootball) data, with kick-off times in Swiss time:
+`home`, `away` and `kickoff` are required, `matchday`, `stage` and `knockout` are optional. For World Cups and Euros, `import_helper.py` creates the file from [openfootball](https://github.com/openfootball) data, with kick-off times in Swiss time. For a different time zone, put `APP_TIMEZONE=Europe/London`, for example, in front of the command.
 
 ```bash
 python3 import_helper.py --list
@@ -106,7 +106,7 @@ python3 import_helper.py --competition euro2028 --no-translate
 
 Only behind a reverse proxy with HTTPS, and with `COOKIE_SECURE=1` in `.env`. The [wiki](https://github.com/kaldox/orakel-fc/wiki) covers HTTPS and backups in English. The full [operations guide](BETRIEB.md) is in German. For nginx directly on the server there is [orakel-fc.nginx.conf](orakel-fc.nginx.conf).
 
-All data lives in `data/orakel.db`. An update leaves it untouched:
+All data lives in `data/orakel.db` and survives an update:
 
 ```bash
 git pull

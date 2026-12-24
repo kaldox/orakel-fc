@@ -191,6 +191,10 @@ curl -sI https://orakel.example.com/login | head -1 # HTTP/1.1 200 OK
 > `data/` (die Datenbank) und `.env` liegen nicht im Repo und werden beim Update
 > nie überschrieben. Trotzdem vor größeren Updates ein Backup ziehen (Abschnitt 5).
 
+> **Ab 1.4.0:** Steht in der `.env` noch der Beispielwert für `SECRET_KEY`, startet die App
+> nicht. Einen eigenen Wert erzeugt `openssl rand -hex 32`. Nach dem Update melden sich
+> alle einmal neu an.
+
 > **Mehrere Turniere (ab 1.2.0):** Der Umstieg auf das neue
 > Competition-Modell läuft beim ersten Start nach dem Update automatisch mit
 > (fehlende Spalten werden ergänzt, ein Default-Turnier aus dem bisherigen
@@ -207,6 +211,7 @@ curl -sI https://orakel.example.com/login | head -1 # HTTP/1.1 200 OK
 | Seite nicht erreichbar | Container aus / ungesund | `cd ~/orakel-fc && docker compose ps`, ggf. `up -d` |
 | Zertifikat-Fehler | Port 80 nicht erreichbar / DNS falsch | Portweiterleitung & A-Record prüfen |
 | „no configuration file provided" | Falscher Ordner | erst `cd ~/orakel-fc`, dann `docker compose …` |
+| Container startet immer wieder neu, im Log steht `SECRET_KEY ist nicht gesetzt oder noch der Beispielwert` | kein eigener Schlüssel in der `.env` | Wert mit `openssl rand -hex 32` erzeugen, eintragen, `docker compose up -d` |
 | Änderungen wirken nicht | Image nicht neu gebaut | `docker compose up -d --build` |
 
 Nützliche Befehle:
