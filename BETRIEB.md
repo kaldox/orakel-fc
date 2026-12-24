@@ -154,10 +154,11 @@ tar czf ~/backups/npm-$(date +%F).tgz -C ~/<npm-verzeichnis> data letsencrypt
 ```bash
 cd ~/orakel-fc
 docker compose down
-cp ~/backups/orakel-2026-06-15_0300.db data/orakel.db   # gewünschtes Backup
+sudo cp ~/backups/orakel-2026-06-15_0300.db data/orakel.db   # gewünschtes Backup
 docker compose up -d
 docker restart Nginx_Proxy_Manager
 ```
+`sudo` ist nötig, weil `data/` dem App-Benutzer im Container gehört.
 
 ---
 
