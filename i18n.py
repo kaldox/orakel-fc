@@ -392,6 +392,10 @@ TR_EN = {
         "Multiple tournaments run independently – their own matches, catalogs and standings. With exactly one active tournament you won't see a switcher anywhere else.",
     "Neues Turnier anlegen": "Create new tournament",
     "Format": "Format",
+    "Liga (Hin-/Rückrunde)": "League (home and away)",
+    "Pokal (K.-o.-Runden)": "Cup (knockout rounds)",
+    "Gruppenphase + K.-o. (z.B. WM, EM)": "Group stage + knockout (e.g. World Cup, Euro)",
+    "Schweizer Modus + K.-o. (z.B. Champions League)": "League phase + knockout (e.g. Champions League)",
     "z.B. Bundesliga 25/26": "e.g. Premier League 25/26",
     "Bestimmt nur die Vorbelegung für Spieltag-/Phasen-Bezeichnung – die Wertung (Tendenz/Differenz/Exakt, K.-o.-Bonus) ist für jedes Format gleich.":
         "Only sets the default matchday/stage labels – scoring (outcome/margin/exact, knockout bonus) is identical for every format.",
