@@ -67,6 +67,8 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
   kam zu spät und blieb wirkungslos. Wer `pytest` neben echten Daten startete, verlor sie.
   Die Tests nutzen jetzt immer einen Wegwerf-Ordner.
 - Spieltage in der Joker-Auswahl numerisch sortiert (1, 2, …, 10 statt 1, 10, 2).
+- JSON-Import: Wer denselben Spielplan zweimal einfügte, hatte jedes Spiel doppelt.
+  Vorhandene Spiele werden jetzt übersprungen.
 
 ### Geändert
 - README auf Deutsch und Englisch neu geschrieben, mit aktuellen Screenshots. Ergänzt ist

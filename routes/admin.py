@@ -308,16 +308,25 @@ def admin_matches_import():
     comp = require_competition()
     try:
         data = json.loads(request.form.get("payload", "[]"))
-        n = 0
+        known = {(m.home, m.away, m.kickoff) for m in Match.query.filter_by(competition_id=comp.id)}
+        n = skipped = 0
         for row in data:
+            kickoff = datetime.strptime(row["kickoff"], "%Y-%m-%dT%H:%M")
+            key = (row["home"], row["away"], kickoff)
+            if key in known:
+                skipped += 1
+                continue
+            known.add(key)
             db.session.add(Match(competition_id=comp.id, home=row["home"], away=row["away"],
-                                 kickoff=datetime.strptime(row["kickoff"], "%Y-%m-%dT%H:%M"),
+                                 kickoff=kickoff,
                                  matchday=str(row.get("matchday", "1")),
                                  stage=row.get("stage", comp.stage_label),
                                  is_knockout=bool(row.get("knockout", False))))
             n += 1
         db.session.commit()
         flash(t("{n} Spiele importiert.", n=n), "ok")
+        if skipped:
+            flash(t("{n} Spiele waren schon vorhanden und wurden übersprungen.", n=skipped), "ok")
     except Exception as e:
         flash(t("Import fehlgeschlagen: {e}", e=e), "error")
     return redirect(url_for("admin.admin_matches"))

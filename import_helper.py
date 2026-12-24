@@ -412,8 +412,8 @@ def main():
     if placeholders:
         print("\nHinweis: %d Spiele haben noch Platzhalter-Teams (z.B. 'A1', 'W23'), "
               "solange die Teilnehmer nicht feststehen. Die echten Teams spaeter unter Admin -> "
-              "Spiele & Ergebnisse eintragen. Nicht noch einmal importieren, das legt alle "
-              "Spiele doppelt an." % placeholders)
+              "Spiele & Ergebnisse eintragen. Nicht noch einmal importieren: Die Spiele mit "
+              "Platzhaltern blieben sonst zusaetzlich stehen." % placeholders)
     if unscheduled:
         print("Hinweis: %d Spiele hatten noch keine offizielle Anstosszeit - Platzhalter "
               "12:00 (Schweizer Zeit) verwendet. Vor Turnierstart pruefen/aktualisieren." % unscheduled)

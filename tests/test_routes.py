@@ -8,6 +8,8 @@ Aufwand fuer wenig zusaetzlichen Schutz) - dieses Modul soll vor allem
 verhindern, dass ein zukuenftiger Umbau (z.B. weitere Blueprint-Aenderungen)
 eine Route still kaputt macht (404 statt 200, falscher Decorator etc.).
 """
+import json
+
 import pytest
 
 
@@ -59,3 +61,17 @@ def test_security_headers_present_on_every_response(admin_login):
 def test_unknown_route_returns_404(client):
     r = client.get("/does-not-exist")
     assert r.status_code == 404
+
+
+def test_json_import_zweimal_legt_nichts_doppelt_an(app, admin_login):
+    from models import Match
+    plan = json.dumps([
+        {"home": "Testland", "away": "Beispielland", "kickoff": "2030-06-08T18:00"},
+        {"home": "Beispielland", "away": "Testland", "kickoff": "2030-06-12T18:00"},
+    ])
+    admin_login.post("/admin/matches/import", data={"payload": plan})
+    seite = admin_login.post("/admin/matches/import", data={"payload": plan},
+                             follow_redirects=True).get_data(as_text=True)
+    with app.app_context():
+        assert Match.query.count() == 2
+    assert "2 matches already existed and were skipped." in seite

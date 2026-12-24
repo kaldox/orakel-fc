@@ -354,6 +354,7 @@ TR_EN = {
     "Spiel aktualisiert.": "Match updated.",
     "Spiel angelegt.": "Match added.",
     "{n} Spiele importiert.": "{n} matches imported.",
+    "{n} Spiele waren schon vorhanden und wurden übersprungen.": "{n} matches already existed and were skipped.",
     "Import fehlgeschlagen: {e}": "Import failed: {e}",
     "Ergebnis gespeichert.": "Result saved.",
     "Mission zugewiesen.": "Mission assigned.",
