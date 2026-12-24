@@ -420,8 +420,8 @@ TR_EN = {
     "Du verwaltest gerade": "You're currently managing",
     "Turnier wechseln/anlegen": "Switch/create tournament",
     "Weitere Turniere/Ligen parallel anlegen oder archivieren.": "Set up or archive more tournaments/leagues in parallel.",
-    "Logins sind global – neue Personen spielen sofort in '{c}' mit.":
-        "Logins are global – new people immediately join '{c}'.",
+    "Logins gelten für alle Turniere. Mit „Spielt mit?“ ist die neue Person gleich in '{c}' dabei.":
+        "Logins work for all tournaments. Tick “Plays?” and the new person joins '{c}' right away.",
     "Bestehende Person zu '{c}' hinzufügen": "Add an existing person to '{c}'",
     "Person": "Person",
     "In '{c}'": "In '{c}'",

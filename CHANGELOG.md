@@ -31,7 +31,8 @@ Nach dem Update melden sich alle einmal neu an.
 - **Gelöschte Konten wirkten nach:** SQLite vergibt die Nummer einer gelöschten Person neu.
   Das nächste Konto erbte deren Tipps, Joker und Punkte, und deren alte Sitzung galt auch
   für das neue Konto. Beim Löschen geht jetzt alles mit. Reste aus früheren Versionen räumt
-  der erste Start auf.
+  der erste Start auf. Darunter können Sabotagen gelöschter Personen sein, dann ändert sich
+  die Tabelle. Was ein neues Konto schon geerbt hat, bleibt.
 - Ein neues Passwort beendet alle anderen Sitzungen der Person.
 - Wer aus dem einzigen aktiven Turnier entfernt wurde, konnte dort weiter tippen und Joker
   gegen andere einsetzen.
@@ -64,7 +65,7 @@ Nach dem Update melden sich alle einmal neu an.
 - `ORAKEL_BIND` in der `.env` legt fest, wo der Container lauscht (Standard
   `127.0.0.1:8090`; z. B. `8096` zum Ausprobieren im Heimnetz).
 - „Gespielte Joker“ zeigt der Spielleitung, wann ein Joker eingesetzt wurde.
-- 91 neue Tests (170 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
+- 102 neue Tests (181 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
   Joker-Regeln, Sitzungen, gelöschte Konten, Zeitzone, Navigation.
 
 ### Behoben

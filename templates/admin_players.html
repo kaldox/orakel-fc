@@ -2,7 +2,7 @@
 {% block body %}
 <p class="muted small"><a href="{{ url_for('admin.admin_home') }}">← {{ t("Admin") }}</a></p>
 <h1>{{ t("Spieler") }}</h1>
-<p class="sub">{{ t("Logins sind global – neue Personen spielen sofort in '{c}' mit.", c=comp.name) }}</p>
+<p class="sub">{{ t("Logins gelten für alle Turniere. Mit „Spielt mit?“ ist die neue Person gleich in '{c}' dabei.", c=comp.name) }}</p>
 <div class="card">
   <h3>{{ t("Neue:n Spieler:in anlegen") }}</h3>
   <form method="post">

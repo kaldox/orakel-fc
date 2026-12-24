@@ -410,7 +410,7 @@ def main():
     print("Fertig: %d Spiele geschrieben nach %s" % (len(rows), out_file))
     print("  - %d Gruppen-/Liga-Spiele, %d K.-o.-Spiele" % (len(rows) - ko, ko))
     if rows:
-        print("  - Anstoss (Schweizer Zeit) von %s bis %s" % (rows[0]["kickoff"], rows[-1]["kickoff"]))
+        print("  - Anstoss (%s) von %s bis %s" % (TARGET_TZ_NAME, rows[0]["kickoff"], rows[-1]["kickoff"]))
     if placeholders:
         print("\nHinweis: %d Spiele haben noch Platzhalter-Teams (z.B. 'A1', 'W23'), "
               "solange die Teilnehmer nicht feststehen. Die echten Teams spaeter unter Admin -> "
@@ -418,7 +418,7 @@ def main():
               "Platzhaltern blieben sonst zusaetzlich stehen." % placeholders)
     if unscheduled:
         print("Hinweis: %d Spiele hatten noch keine offizielle Anstosszeit - Platzhalter "
-              "12:00 (Schweizer Zeit) verwendet. Vor Turnierstart pruefen/aktualisieren." % unscheduled)
+              "12:00 (%s) verwendet. Vor Turnierstart pruefen/aktualisieren." % (unscheduled, TARGET_TZ_NAME))
     print("\nJetzt den Inhalt von %s kopieren und in ORAKEL FC unter" % out_file)
     print("Admin -> Spiele & Ergebnisse -> 'Spiele importieren (JSON)' einfuegen.")
 
