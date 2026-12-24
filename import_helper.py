@@ -9,20 +9,18 @@ Daten, kein API-Key noetig), rechnet alle Anstosszeiten in Schweizer Zeit
 (Europe/Zurich) um und schreibt eine Datei im ORAKEL-FC-Importformat.
 
 Den Inhalt der erzeugten Datei kopierst du anschliessend 1:1 in ORAKEL FC
-unter Admin -> Spiele -> "Spiele importieren (JSON)".
+unter Admin -> Spiele & Ergebnisse -> "Spiele importieren (JSON)".
 
 Aufruf:
     python3 import_helper.py --list
     python3 import_helper.py --competition worldcup2026
     python3 import_helper.py --competition euro2028
     python3 import_helper.py --competition champions-league --season 2025-26
-    python3 import_helper.py --competition europa-league
-    python3 import_helper.py --competition conference-league --out el.json
 
-Fuer jede andere Liga/jeden anderen Pokal reicht in aller Regel der bereits
-eingebaute generische JSON-Import in ORAKEL FC selbst (Admin -> Spiele) -
-dieses Skript ist nur eine Abkuerzung fuer ein paar oeffentlich verfuegbare
-Turniere. Keine externen Pakete noetig - nur Python-Standardbibliothek.
+Laufende Vereinswettbewerbe holt ORAKEL FC selbst von OpenLigaDB (Admin ->
+Spiele & Ergebnisse). openfootball fuehrt sie nur verzoegert: Ende 2026 reichte
+die Champions League bis 2025-26, Europa und Conference League bis 2024-25.
+Keine externen Pakete noetig - nur Python-Standardbibliothek.
 """
 import argparse
 import json
@@ -383,8 +381,10 @@ def main():
     except Exception as e:
         print("FEHLER beim Download: %s" % e, file=sys.stderr)
         if cfg["format"] == "txt":
-            print("Diese Saison ist bei openfootball evtl. noch nicht angelegt (Fixtures "
-                  "werden oft erst wenige Wochen vor Saisonstart veroeffentlicht).", file=sys.stderr)
+            print("Diese Saison gibt es bei openfootball (noch) nicht. Laufende Wettbewerbe holt "
+                  "ORAKEL FC selbst: Admin -> Spiele & Ergebnisse, Champions League aus der Liste "
+                  "oder ein OpenLigaDB-Kuerzel wie uel2026 (Europa League) und uecl2026 "
+                  "(Conference League).", file=sys.stderr)
             print("Verfuegbare Saison-Ordner pruefen: "
                   "https://github.com/openfootball/champions-league", file=sys.stderr)
             print("Andere Saison versuchen, z.B.: --season %s" %
@@ -411,13 +411,14 @@ def main():
         print("  - Anstoss (Schweizer Zeit) von %s bis %s" % (rows[0]["kickoff"], rows[-1]["kickoff"]))
     if placeholders:
         print("\nHinweis: %d Spiele haben noch Platzhalter-Teams (z.B. 'A1', 'W23'), "
-              "solange die Teilnehmer nicht feststehen. Vor dem Turnierstart neu importieren, "
-              "sobald die echten Teams feststehen." % placeholders)
+              "solange die Teilnehmer nicht feststehen. Die echten Teams spaeter unter Admin -> "
+              "Spiele & Ergebnisse eintragen. Nicht noch einmal importieren, das legt alle "
+              "Spiele doppelt an." % placeholders)
     if unscheduled:
         print("Hinweis: %d Spiele hatten noch keine offizielle Anstosszeit - Platzhalter "
               "12:00 (Schweizer Zeit) verwendet. Vor Turnierstart pruefen/aktualisieren." % unscheduled)
     print("\nJetzt den Inhalt von %s kopieren und in ORAKEL FC unter" % out_file)
-    print("Admin -> Spiele -> 'Spiele importieren (JSON)' einfuegen.")
+    print("Admin -> Spiele & Ergebnisse -> 'Spiele importieren (JSON)' einfuegen.")
 
 
 if __name__ == "__main__":
