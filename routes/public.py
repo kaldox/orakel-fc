@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Oeffentliche Routen (fuer eingeloggte Spieler, nicht Admin-spezifisch)."""
+import threading
+
 from flask import (Blueprint, render_template, request, redirect, url_for,
                    session, flash, abort)
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -9,7 +11,7 @@ from models import (ChaosEvent, JokerPlay, JokerType, Match, Membership,
                      Mission, MissionAssignment, Player, Tip, Award, Challenge, now_local)
 from auth import (current_player, login_required, _bf_locked, _bf_record,
                   _bf_clear, _safe_next_target)
-from competitions import require_competition, switch_competition
+from competitions import require_competition, self_membership, switch_competition
 from scoring import compute_standings
 from bots import place_bot_tips
 from stats import match_stats
@@ -18,8 +20,12 @@ from catalog_config import EFFECT_HELP
 
 public = Blueprint("public", __name__)
 
-# So viele noch offene Spieltage zeigt die Tippen-Seite standardmaessig.
+# So viele kommende Spieltage zeigt die Tippen-Seite standardmaessig.
 TIPS_OPEN_DAYS = 3
+
+# Tipps und Joker einzeln pruefen und speichern. Die App ist ein Prozess mit mehreren
+# Threads: Zwei gleichzeitige Anfragen saehen sonst beide denselben Joker noch frei.
+_write_lock = threading.Lock()
 
 
 @public.route("/login", methods=["GET", "POST"])
@@ -84,32 +90,26 @@ def tips():
     comp = require_competition()
     me = current_player()
     if request.method == "POST":
-        mid = int(request.form["match_id"])
-        m = db.session.get(Match, mid)
+        m = db.session.get(Match, int(request.form["match_id"]))
         if not m or m.competition_id != comp.id:
             abort(404)
+        back = url_for("public.tips", alle=request.args.get("alle"), _anchor="m%d" % m.id)
         if m.locked:
             flash(t("Anpfiff vorbei – dieser Tipp ist gesperrt."), "error")
-            return redirect(url_for("public.tips"))
+            return redirect(back)
         try:
             h = int(request.form["home"]); a = int(request.form["away"])
         except (ValueError, KeyError):
             flash(t("Bitte gültige Zahlen eintippen."), "error")
-            return redirect(url_for("public.tips"))
+            return redirect(back)
         risk = bool(request.form.get("risk"))
-        tp = Tip.query.filter_by(player_id=me.id, match_id=mid).first()
-        if not tp:
-            tp = Tip(player_id=me.id, match_id=mid)
-            db.session.add(tp)
-        tp.home, tp.away, tp.is_risk = max(0, h), max(0, a), risk
-        if risk:
-            for other in Tip.query.filter_by(player_id=me.id, is_risk=True).all():
-                om = db.session.get(Match, other.match_id)
-                if other.id != tp.id and om and om.competition_id == comp.id and om.matchday == m.matchday:
-                    other.is_risk = False
-        db.session.commit()
-        flash(t("Tipp gespeichert."), "ok")
-        return redirect(url_for("public.tips") + ("#m%d" % mid))
+        with _write_lock:
+            saved = _save_tip(me, m, max(0, h), max(0, a), risk)
+        if risk and not saved.is_risk:
+            flash(t("Tipp ohne Risiko gespeichert: Das Spiel mit deinem Risiko-Tipp an diesem Spieltag hat schon begonnen."), "error")
+        else:
+            flash(t("Tipp gespeichert."), "ok")
+        return redirect(back)
 
     place_bot_tips()
     all_matches = Match.query.filter_by(competition_id=comp.id).order_by(Match.kickoff, Match.id).all()
@@ -134,6 +134,26 @@ def tips():
                            hidden_days=len(hidden))
 
 
+def _save_tip(me, m, home, away, risk):
+    """Tipp anlegen oder aendern. Pro Spieltag gibt es einen Risiko-Tipp: Ein noch
+    offener wandert auf dieses Spiel, ein schon angepfiffener bleibt, wo er ist."""
+    tp = Tip.query.filter_by(player_id=me.id, match_id=m.id).first()
+    if not tp:
+        tp = Tip(player_id=me.id, match_id=m.id)
+        db.session.add(tp)
+    tp.home, tp.away, tp.is_risk = home, away, False
+    if risk:
+        others = (db.session.query(Tip, Match).join(Match, Match.id == Tip.match_id)
+                  .filter(Tip.player_id == me.id, Tip.is_risk.is_(True),
+                          Match.competition_id == m.competition_id, Match.matchday == m.matchday).all())
+        if not any(om.locked for _, om in others):
+            for other, _ in others:
+                other.is_risk = False
+            tp.is_risk = True
+    db.session.commit()
+    return tp
+
+
 @public.route("/jokers", methods=["GET", "POST"])
 @login_required
 def jokers():
@@ -145,27 +165,20 @@ def jokers():
         jt = db.session.get(JokerType, int(request.form["joker_type_id"]))
         if not jt or not jt.active or jt.competition_id != comp.id:
             abort(404)
-        used = JokerPlay.query.filter_by(player_id=me.id, joker_type_id=jt.id).count()
-        if used >= jt.max_per_player:
-            flash(t("Joker '{n}' ist aufgebraucht.", n=jt.name), "error")
-            return redirect(url_for("public.jokers"))
-        play = JokerPlay(competition_id=comp.id, player_id=me.id, joker_type_id=jt.id,
-                         note=request.form.get("note", "")[:200])
-        error = _apply_joker_target(play, jt, comp, me, request.form)
+        with _write_lock:
+            error = _play_joker(jt, comp, me, request.form)
         if error:
             flash(error, "error")
-            return redirect(url_for("public.jokers"))
-        db.session.add(play)
-        db.session.commit()
-        flash(t("Joker '{n}' aktiviert.", n=jt.name), "ok")
+        else:
+            flash(t("Joker '{n}' aktiviert.", n=jt.name), "ok")
         return redirect(url_for("public.jokers"))
 
     types = JokerType.query.filter_by(active=True, competition_id=comp.id).order_by(JokerType.id).all()
     used = {}
     for jp in JokerPlay.query.filter_by(player_id=me.id, competition_id=comp.id).all():
         used[jp.joker_type_id] = used.get(jp.joker_type_id, 0) + 1
-    upcoming = Match.query.filter(Match.competition_id == comp.id,
-                                  Match.kickoff > now_local()).order_by(Match.kickoff).all()
+    upcoming = [m for m in Match.query.filter_by(competition_id=comp.id).order_by(Match.kickoff).all()
+                if not m.locked]
     opponents = _opponents(comp, me)
     return render_template("jokers.html", types=types, used=used, upcoming=upcoming,
                            matchdays=open_matchdays(comp), opponents=opponents,
@@ -203,6 +216,21 @@ def _opponents(comp, me):
     return Player.query.filter(Player.id.in_(member_ids), Player.id != me.id).all()
 
 
+def _play_joker(jt, comp, me, form):
+    """Joker einsetzen. Liefert eine Fehlermeldung oder None."""
+    if not self_membership(me, comp):
+        return t("Du spielst in diesem Turnier nicht mit.")
+    if JokerPlay.query.filter_by(player_id=me.id, joker_type_id=jt.id).count() >= jt.max_per_player:
+        return t("Joker '{n}' ist aufgebraucht.", n=jt.name)
+    play = JokerPlay(competition_id=comp.id, player_id=me.id, joker_type_id=jt.id,
+                     note=form.get("note", "")[:200])
+    error = _apply_joker_target(play, jt, comp, me, form)
+    if not error:
+        db.session.add(play)
+        db.session.commit()
+    return error
+
+
 def _apply_joker_target(play, jt, comp, me, form):
     """Prueft Ziel-Spiel/-Spieltag/-Person eines Joker-Einsatzes und setzt
     sie auf play. Liefert eine Fehlermeldung oder None."""
@@ -214,6 +242,8 @@ def _apply_joker_target(play, jt, comp, me, form):
             return t("Bitte ein Spiel auswählen.")
         if m.locked:
             return t("Dieses Spiel hat schon begonnen – Joker nur vor Anpfiff.")
+        if eff == "allin" and m.matchday not in open_matchdays(comp):
+            return t("Dieser Spieltag hat schon begonnen – Joker nur für kommende Spieltage.")
         play.match_id, play.matchday = m.id, m.matchday
     elif eff in MATCHDAY_JOKERS:
         md = form.get("matchday", "")
@@ -226,9 +256,10 @@ def _apply_joker_target(play, jt, comp, me, form):
                 return t("Bitte ein Ziel aus diesem Turnier auswählen.")
             play.target_player_id = int(tid)
         if eff == "triple":
-            rows = compute_standings(comp)
-            mine = next((r for r in rows if r["player"].id == me.id), None)
-            if not mine or mine["rank"] <= len(rows) / 2:
+            totals = {r["player"].id: r["total"] for r in compute_standings(comp)}
+            ahead = sum(x > totals[me.id] for x in totals.values())
+            behind = sum(x < totals[me.id] for x in totals.values())
+            if not ahead or ahead < behind:
                 return t("Der Comeback-Joker ist nur für die untere Tabellenhälfte.")
     return None
 

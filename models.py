@@ -106,7 +106,7 @@ class Match(db.Model):
 
     @property
     def locked(self):
-        return now_local() >= self.kickoff
+        return bool(self.finished) or now_local() >= self.kickoff
 
 
 class Tip(db.Model):

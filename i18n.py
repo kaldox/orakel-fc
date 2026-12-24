@@ -338,6 +338,8 @@ TR_EN = {
     "Anpfiff vorbei – dieser Tipp ist gesperrt.": "Kickoff has passed – this prediction is locked.",
     "Bitte gültige Zahlen eintippen.": "Please enter valid numbers.",
     "Tipp gespeichert.": "Prediction saved.",
+    "Tipp ohne Risiko gespeichert: Das Spiel mit deinem Risiko-Tipp an diesem Spieltag hat schon begonnen.":
+        "Prediction saved without risk: the match with your risk prediction for this matchday has already started.",
     "Joker '{n}' ist aufgebraucht.": "Joker '{n}' is all used up.",
     "Joker '{n}' aktiviert.": "Joker '{n}' activated.",
     "Dein aktuelles Passwort stimmt nicht.": "Your current password is incorrect.",
@@ -509,6 +511,8 @@ TR_EN = {
         "Synced with OpenLigaDB: {status}",
     "Abgleich fehlgeschlagen.":
         "Sync failed.",
+    "Du spielst in diesem Turnier nicht mit.":
+        "You are not playing in this competition.",
     "Bitte ein Spiel auswählen.":
         "Please choose a match.",
     "Dieses Spiel hat schon begonnen – Joker nur vor Anpfiff.":
