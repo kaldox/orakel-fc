@@ -9,7 +9,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row">
       <div class="field"><label>{{ t("Name") }}</label><input name="name" required></div>
-      <div class="field"><label>{{ t("Passwort") }}</label><input name="password" required></div>
+      <div class="field"><label>{{ t("Passwort") }}</label><input name="password" minlength="6" required></div>
       <div class="field" style="flex:0"><label>{{ t("Admin?") }}</label><div><input type="checkbox" name="is_admin"></div></div>
       <div class="field" style="flex:0"><label>{{ t("Spielt mit?") }}</label><div><input type="checkbox" name="plays" checked></div></div>
     </div>

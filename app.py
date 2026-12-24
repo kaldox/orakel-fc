@@ -15,11 +15,12 @@ import os
 from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from extensions import db, csrf
 from models import (Award, Challenge, ChaosEvent, Competition, JokerType,
-                     Membership, Mission, Player, to_local)
+                     Membership, Mission, Player, remove_orphans, to_local)
 from auth import current_player
 from competitions import FORMAT_PRESETS, current_competition, my_competitions, slugify
 from security import apply_security_headers
@@ -33,10 +34,14 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 app = Flask(__name__)
 
+# Werte aus .env.example. Sie stehen im oeffentlichen Repo: Mit dem SECRET_KEY koennte
+# sich jeder ein Admin-Cookie bauen.
+_EXAMPLE_VALUES = ("bitte-hier-einen-langen-zufallswert-eintragen", "bitte-unbedingt-aendern")
+
 _secret_key = os.environ.get("SECRET_KEY")
-if not _secret_key:
+if not _secret_key or _secret_key in _EXAMPLE_VALUES:
     raise RuntimeError(
-        "SECRET_KEY ist nicht gesetzt. Bitte in der .env einen zufälligen Wert "
+        "SECRET_KEY ist nicht gesetzt oder noch der Beispielwert. Bitte in der .env einen zufälligen Wert "
         "hinterlegen, z.B. erzeugt mit: python3 -c \"import secrets; print(secrets.token_hex(32))\""
     )
 app.config["SECRET_KEY"] = _secret_key
@@ -62,6 +67,16 @@ app.register_blueprint(admin_bp)
 def _handle_csrf(e):
     flash(t("Deine Sitzung ist abgelaufen. Bitte lade die Seite neu und versuch es erneut."), "error")
     return redirect(request.referrer or url_for("public.login"))
+
+
+@app.errorhandler(IntegrityError)
+def _handle_duplicate(e):
+    # Doppelklick: Die zweite Anfrage will dasselbe noch einmal anlegen.
+    db.session.rollback()
+    if request.method != "POST":
+        raise e
+    app.logger.warning("Zweimal abgeschickt, einmal gespeichert: %s", e.orig)
+    return redirect(request.referrer or url_for("public.dashboard"))
 
 
 @app.errorhandler(403)
@@ -168,9 +183,13 @@ def seed():
     db.create_all()
     _migrate_added_columns()
     default_competition = _migrate_to_competitions()
+    remove_orphans()  # Reste aus Versionen, die beim Loeschen nicht aufgeraeumt haben
+    db.session.commit()
     cid = default_competition.id
     if not Player.query.filter_by(is_admin=True).first():
         pw = os.environ.get("ADMIN_PASSWORD", "admin")
+        if pw in _EXAMPLE_VALUES:
+            raise RuntimeError("ADMIN_PASSWORD ist noch der Beispielwert. Bitte in der .env ein eigenes setzen.")
         db.session.add(Player(name=os.environ.get("ADMIN_NAME", "admin"),
                               pw_hash=generate_password_hash(pw), is_admin=True, plays=False))
         db.session.commit()

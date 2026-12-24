@@ -4,10 +4,10 @@ Turnier-/Wettbewerbsauswahl fuer ORAKEL FC.
 
 Eine Installation kann ein oder mehrere Turniere (Competition) parallel
 verwalten (z.B. Bundesliga-Tippspiel + DFB-Pokal-Tippspiel gleichzeitig).
-Bei genau einem aktiven Turnier wird es automatisch verwendet - kein
-Umschalter, kein Extra-Klick, Verhalten bleibt wie bisher. Erst ab zwei
-aktiven Turnieren kommt ein Session-basierter Umschalter zum Einsatz,
-analog zu current_player() in auth.py.
+Wer nur in einem aktiven Turnier mitspielt, landet automatisch dort - kein
+Umschalter, kein Extra-Klick. Erst ab zwei Turnieren kommt ein
+Session-basierter Umschalter zum Einsatz, analog zu current_player() in
+auth.py.
 
 "Format" ist reine Beschriftungs-Vorbelegung (Spieltag-/Phasen-Label) fuer
 neue Turniere - die Wertungslogik in scoring.py ist fuer jedes Format
@@ -70,28 +70,12 @@ def self_membership(player, competition):
 
 
 def current_competition():
-    """Aktuell aktives Turnier fuer den eingeloggten Spieler, oder None.
-
-    - Genau 1 aktives Turnier insgesamt -> immer dieses (kein Umschalten noetig).
-    - Sonst: aus der Session, sofern der Spieler dort Mitglied ist.
-    - Fallback: erstes Turnier aus my_competitions(player).
-    """
+    """Turnier, das der eingeloggte Spieler gerade sieht: das zuletzt gewaehlte,
+    sonst sein erstes. None, wenn er an keinem aktiven Turnier teilnimmt."""
     from auth import current_player
-    all_active = active_competitions()
-    if len(all_active) == 1:
-        return all_active[0]
-    if not all_active:
-        return None
-    player = current_player()
-    mine = my_competitions(player)
-    if not mine:
-        return None
-    cid = session.get("cid")
-    if cid:
-        match = next((c for c in mine if c.id == cid), None)
-        if match:
-            return match
-    return mine[0]
+    mine = my_competitions(current_player())
+    chosen = session.get("cid")
+    return next((c for c in mine if c.id == chosen), mine[0] if mine else None)
 
 
 def require_competition():

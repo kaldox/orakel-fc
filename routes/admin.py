@@ -9,8 +9,8 @@ from werkzeug.security import generate_password_hash
 from extensions import db
 from models import (Adjustment, Award, Challenge, ChaosEvent, Competition,
                      JokerPlay, JokerType, Match, Membership, Mission,
-                     MissionAssignment, Player, Tip, utcnow)
-from auth import admin_required, current_player
+                     MissionAssignment, Player, remove_orphans, utcnow)
+from auth import admin_required, current_player, start_session
 from competitions import FORMAT_PRESETS, current_competition, require_competition, unique_slug
 from i18n_helpers import t
 from catalog_config import CATALOGS, coerce
@@ -33,7 +33,9 @@ def admin_catalog(kind):
         if request.form.get("action") == "delete":
             obj = db.session.get(Model, int(request.form["id"]))
             if obj and obj.competition_id == comp.id:
-                db.session.delete(obj); db.session.commit()
+                db.session.delete(obj)
+                remove_orphans()
+                db.session.commit()
                 flash(t("Gelöscht."), "ok")
             return redirect(url_for("admin.admin_catalog", kind=kind))
         oid = request.form.get("id")
@@ -206,8 +208,9 @@ def admin_players():
         if action == "delete":
             p = db.session.get(Player, int(request.form["id"]))
             if p and p.id != session.get("pid"):
-                Membership.query.filter_by(player_id=p.id).delete()
-                db.session.delete(p); db.session.commit()
+                db.session.delete(p)
+                remove_orphans()
+                db.session.commit()
             return redirect(url_for("admin.admin_players"))
         if action == "resetpw":
             p = db.session.get(Player, int(request.form["id"]))
@@ -215,6 +218,8 @@ def admin_players():
             if p and len(newpw) >= 6:
                 p.pw_hash = generate_password_hash(newpw)
                 db.session.commit()
+                if p.id == session.get("pid"):
+                    start_session(p)
                 flash(t("Neues Passwort für {n} gesetzt.", n=p.name), "ok")
             elif p:
                 flash(t("Neues Passwort braucht mindestens 6 Zeichen."), "error")
@@ -238,17 +243,17 @@ def admin_players():
         if name and pw:
             if Player.query.filter_by(name=name).first():
                 flash(t("Name existiert schon."), "error")
+            elif len(pw) < 6:
+                flash(t("Neues Passwort braucht mindestens 6 Zeichen."), "error")
             else:
-                is_admin = bool(request.form.get("is_admin"))
-                plays = bool(request.form.get("plays", "on"))
-                p = Player(name=name, pw_hash=generate_password_hash(pw), is_admin=is_admin, plays=plays)
+                plays = bool(request.form.get("plays"))
+                p = Player(name=name, pw_hash=generate_password_hash(pw),
+                           is_admin=bool(request.form.get("is_admin")), plays=plays)
                 db.session.add(p)
+                db.session.flush()  # vergibt die id
+                if plays:
+                    db.session.add(Membership(player_id=p.id, competition_id=comp.id, plays=True))
                 db.session.commit()
-                if not is_admin:
-                    # Wie bisher: neu angelegte Person spielt sofort im aktuell
-                    # gewaehlten Turnier mit - keine zweite Aktion noetig.
-                    db.session.add(Membership(player_id=p.id, competition_id=comp.id, plays=plays))
-                    db.session.commit()
                 flash(t("Spieler:in angelegt."), "ok")
         return redirect(url_for("admin.admin_players"))
     all_players = Player.query.filter(Player.is_bot.isnot(True)).order_by(Player.id).all()
@@ -269,8 +274,9 @@ def admin_matches():
             if m and m.competition_id == comp.id:
                 if m.ext_id:
                     comp.feed_ignored = " ".join((comp.feed_ignored or "").split() + [m.ext_id])
-                Tip.query.filter_by(match_id=m.id).delete()
-                db.session.delete(m); db.session.commit()
+                db.session.delete(m)
+                remove_orphans()
+                db.session.commit()
             return redirect(url_for("admin.admin_matches"))
         try:
             kickoff = datetime.strptime(request.form["kickoff"], "%Y-%m-%dT%H:%M")

@@ -7,11 +7,12 @@ Spieler:innen dafuer gewinnen, ein Turnier-Wechsel ohne Mitgliedschaft wird
 abgelehnt, und der Migrations-Backfill fuer Bestandsdaten funktioniert.
 """
 import re
+from datetime import datetime
 
 from werkzeug.security import generate_password_hash
 
 from extensions import db
-from models import Competition, Match, Membership, Player
+from models import Competition, Match, Membership, Player, Tip
 
 
 def _get_csrf(client, path):
@@ -100,7 +101,6 @@ def test_migration_backfill_zieht_alte_zeilen_ohne_competition_id_nach(app, comp
     """Simuliert eine Zeile wie vor dem Umstieg auf Competition (noch ohne
     competition_id) - der naechste Migrationslauf muss sie nachziehen."""
     import app as app_module
-    from datetime import datetime
 
     with app.app_context():
         m = Match(home="A", away="B", kickoff=datetime.now())
@@ -144,3 +144,22 @@ def test_neustart_traegt_niemanden_ins_erste_turnier_ein(app, competition, secon
     app_module.seed()
 
     assert [m.competition_id for m in Membership.query.filter_by(player_id=p.id)] == [second_competition.id]
+
+
+def test_aus_dem_einzigen_turnier_entfernt(app, client, admin_login, competition):
+    """Bei nur einem aktiven Turnier konnte die Person frueher weiter tippen."""
+    p = Player(name="ina", pw_hash=generate_password_hash("inas-pw"))
+    m = Match(competition_id=competition.id, home="A", away="B", kickoff=datetime(2099, 1, 1))
+    db.session.add_all([p, m])
+    db.session.commit()
+    mem = Membership(player_id=p.id, competition_id=competition.id, plays=True)
+    db.session.add(mem)
+    db.session.commit()
+    ina = app.test_client()
+    ina.post("/login", data={"name": "ina", "password": "inas-pw"})
+    assert ina.get("/tips").status_code == 200
+
+    admin_login.post("/admin/players", data={"action": "removemember", "membership_id": mem.id})
+    ina.post("/tips", data={"match_id": m.id, "home": 1, "away": 0})
+    assert Tip.query.count() == 0
+    assert "not part of a tournament yet" in ina.get("/", follow_redirects=True).get_data(as_text=True)

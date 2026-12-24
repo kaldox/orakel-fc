@@ -9,8 +9,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from extensions import db
 from models import (ChaosEvent, JokerPlay, JokerType, Match, Membership,
                      Mission, MissionAssignment, Player, Tip, Award, Challenge, now_local)
-from auth import (current_player, login_required, _bf_locked, _bf_record,
-                  _bf_clear, _safe_next_target)
+from auth import (current_player, login_required, start_session, _bf_locked,
+                  _bf_record, _bf_clear, _safe_next_target)
 from competitions import require_competition, self_membership, switch_competition
 from scoring import compute_standings
 from bots import place_bot_tips
@@ -39,7 +39,7 @@ def login():
         p = Player.query.filter_by(name=name).first()
         if p and not p.is_bot and check_password_hash(p.pw_hash, pw):
             _bf_clear(name)
-            session["pid"] = p.id
+            start_session(p)
             target = _safe_next_target(request.args.get("next")) or url_for("public.dashboard")
             return redirect(target)
         if name:
@@ -106,7 +106,8 @@ def tips():
         with _write_lock:
             saved = _save_tip(me, m, max(0, h), max(0, a), risk)
         if risk and not saved.is_risk:
-            flash(t("Tipp ohne Risiko gespeichert: Das Spiel mit deinem Risiko-Tipp an diesem Spieltag hat schon begonnen."), "error")
+            flash(t("Tipp ohne Risiko gespeichert: Das Spiel mit deinem Risiko-Tipp an diesem Spieltag "
+                    "hat schon begonnen."), "error")
         else:
             flash(t("Tipp gespeichert."), "ok")
         return redirect(back)
@@ -195,7 +196,7 @@ MATCHDAY_JOKERS = ("triple", "shield", "lucky", "sabotage")
 
 
 def _matchday_sort_key(md):
-    return (0, int(md), "") if str(md).isdigit() else (1, 0, str(md))
+    return (0, int(md), "") if str(md).isdecimal() else (1, 0, str(md))
 
 
 def open_matchdays(comp):
@@ -238,7 +239,7 @@ def _apply_joker_target(play, jt, comp, me, form):
     eff = jt.auto_effect
     if eff in MATCH_JOKERS:
         mid = form.get("match_id", "")
-        m = db.session.get(Match, int(mid)) if mid.isdigit() else None
+        m = db.session.get(Match, int(mid)) if mid.isdecimal() else None
         if not m or m.competition_id != comp.id:
             return t("Bitte ein Spiel auswählen.")
         if m.locked:
@@ -253,7 +254,7 @@ def _apply_joker_target(play, jt, comp, me, form):
         play.matchday = md
         if eff == "sabotage":
             tid = form.get("target_player_id", "")
-            if not tid.isdigit() or int(tid) not in {o.id for o in _opponents(comp, me)}:
+            if not tid.isdecimal() or int(tid) not in {o.id for o in _opponents(comp, me)}:
                 return t("Bitte ein Ziel aus diesem Turnier auswählen.")
             play.target_player_id = int(tid)
         if eff == "triple":
@@ -320,6 +321,7 @@ def passwort():
         else:
             me.pw_hash = generate_password_hash(new)
             db.session.commit()
+            start_session(me)
             flash(t("Passwort geändert. ✓"), "ok")
             return redirect(url_for("public.passwort"))
     return render_template("passwort.html")

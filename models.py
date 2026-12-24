@@ -8,12 +8,14 @@ import os
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import text
+
 from extensions import db
 
 # Zeitzone, in der Anstosszeiten gespeichert und verglichen werden. Bewusst
 # unabhaengig von der Systemzeit: Ein Docker-Container laeuft sonst in UTC und
 # wuerde Tipps 1-2 Stunden zu spaet sperren.
-APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Europe/Zurich")
+APP_TIMEZONE = os.environ.get("APP_TIMEZONE") or "Europe/Zurich"
 _TZ = ZoneInfo(APP_TIMEZONE)
 
 
@@ -211,3 +213,32 @@ class Setting(db.Model):
     """Einfacher Schluessel/Wert-Speicher fuer App-Einstellungen."""
     key = db.Column(db.String(50), primary_key=True)
     value = db.Column(db.String(200), default="")
+
+
+# Verweise, ohne deren Ziel eine Zeile sinnlos ist: (Tabelle, Spalte, Ziel).
+_REFERENCES = [
+    ("membership", "player_id", "player"),
+    ("tip", "player_id", "player"),
+    ("tip", "match_id", "match"),
+    ("joker_play", "player_id", "player"),
+    ("joker_play", "target_player_id", "player"),
+    ("joker_play", "match_id", "match"),
+    ("joker_play", "joker_type_id", "joker_type"),
+    ("mission_assignment", "player_id", "player"),
+    ("mission_assignment", "mission_id", "mission"),
+    ("adjustment", "player_id", "player"),
+]
+
+
+def remove_orphans():
+    """Loescht, was auf geloeschte Personen, Spiele, Joker oder Missionen zeigt.
+    SQLite vergibt eine frei gewordene id neu: Das naechste Konto haette sonst die
+    Tipps und Punkte der geloeschten Person. Der Aufrufer macht den Commit."""
+    db.session.flush()
+    for table, column, target in _REFERENCES:
+        # IS NOT NULL: Ist die Zieltabelle leer, waere sonst auch NULL "nicht enthalten".
+        db.session.execute(text('DELETE FROM "%s" WHERE %s IS NOT NULL AND %s NOT IN (SELECT id FROM "%s")'
+                                % (table, column, column, target)))
+    for table in ("challenge", "award"):
+        db.session.execute(text("UPDATE %s SET winner_player_id = NULL "
+                                "WHERE winner_player_id NOT IN (SELECT id FROM player)" % table))

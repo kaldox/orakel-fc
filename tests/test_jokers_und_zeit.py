@@ -50,9 +50,9 @@ def test_offene_spieltage_numerisch_sortiert_und_ohne_angepfiffene(app, competit
     mkmatch(competition, "1", -600)
     mkmatch(competition, "2", -10)      # laeuft gerade
     mkmatch(competition, "2", 300)
-    for md in ("10", "3", "Finale"):
+    for md in ("10", "3", "Finale", "²"):   # "²".isdigit() ist True, int("²") scheitert
         mkmatch(competition, md, 3000)
-    assert open_matchdays(competition) == ["3", "10", "Finale"]
+    assert open_matchdays(competition) == ["3", "10", "Finale", "²"]
 
 
 def test_spieltag_joker_nicht_fuer_begonnenen_spieltag(app, client, competition):
