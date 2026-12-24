@@ -23,9 +23,9 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 
 ## [1.4.0] – 2026-12-24
 
-**Vor dem Update** ein Backup ziehen und in der `.env` nachsehen, ob bei `SECRET_KEY` ein
-eigener Wert steht. Mit dem Beispielwert startet die App nicht mehr. Nach dem Update melden
-sich alle einmal neu an.
+**Vor dem Update** ein Backup ziehen und in der `.env` nachsehen, ob bei `SECRET_KEY` und
+`ADMIN_PASSWORD` eigene Werte stehen. Mit den Beispielwerten startet die App nicht mehr.
+Nach dem Update melden sich alle einmal neu an.
 
 ### Sicherheit
 - **Gelöschte Konten wirkten nach:** SQLite vergibt die Nummer einer gelöschten Person neu.
@@ -37,7 +37,8 @@ sich alle einmal neu an.
   gegen andere einsetzen.
 - Kein Start mehr mit den Beispielwerten für `SECRET_KEY` und `ADMIN_PASSWORD` aus
   `.env.example`. Sie stehen im öffentlichen Repo, und mit dem Schlüssel lässt sich eine
-  Admin-Sitzung fälschen.
+  Admin-Sitzung fälschen. Hat ein Admin noch das Beispielpasswort, gilt beim nächsten Start
+  das neue aus der `.env`. Ein in der App geändertes Passwort bleibt.
 
 ### Hinzugefügt
 - **Solo-Modus:** Unter Admin → „Solo & Computer-Gegner“ kann die Spielleitung selbst

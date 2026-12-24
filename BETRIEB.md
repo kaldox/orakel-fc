@@ -192,8 +192,9 @@ curl -sI https://orakel.example.com/login | head -1 # HTTP/1.1 200 OK
 > nie überschrieben. Trotzdem vor größeren Updates ein Backup ziehen (Abschnitt 5).
 
 > **Ab 1.4.0:** Steht in der `.env` noch der Beispielwert für `SECRET_KEY`, startet die App
-> nicht. Einen eigenen Wert erzeugt `openssl rand -hex 32`. Nach dem Update melden sich
-> alle einmal neu an.
+> nicht. Einen eigenen Wert erzeugt `openssl rand -hex 32`. Dasselbe gilt, solange ein Admin
+> das Beispielpasswort hat: `ADMIN_PASSWORD` ändern, beim nächsten Start gilt das neue.
+> Nach dem Update melden sich alle einmal neu an.
 
 > **Mehrere Turniere (ab 1.2.0):** Der Umstieg auf das neue
 > Competition-Modell läuft beim ersten Start nach dem Update automatisch mit
@@ -212,6 +213,7 @@ curl -sI https://orakel.example.com/login | head -1 # HTTP/1.1 200 OK
 | Zertifikat-Fehler | Port 80 nicht erreichbar / DNS falsch | Portweiterleitung & A-Record prüfen |
 | „no configuration file provided" | Falscher Ordner | erst `cd ~/orakel-fc`, dann `docker compose …` |
 | Container startet immer wieder neu, im Log steht `SECRET_KEY ist nicht gesetzt oder noch der Beispielwert` | kein eigener Schlüssel in der `.env` | Wert mit `openssl rand -hex 32` erzeugen, eintragen, `docker compose up -d` |
+| dasselbe mit `ADMIN_PASSWORD ist leer oder noch der Beispielwert` | kein eigenes Admin-Passwort in der `.env` | Passwort eintragen, `docker compose up -d` |
 | Änderungen wirken nicht | Image nicht neu gebaut | `docker compose up -d --build` |
 
 Nützliche Befehle:

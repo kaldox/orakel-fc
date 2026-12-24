@@ -16,7 +16,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db, csrf
 from models import (Award, Challenge, ChaosEvent, Competition, JokerType,
@@ -36,10 +36,11 @@ app = Flask(__name__)
 
 # Werte aus .env.example. Sie stehen im oeffentlichen Repo: Mit dem SECRET_KEY koennte
 # sich jeder ein Admin-Cookie bauen.
-_EXAMPLE_VALUES = ("bitte-hier-einen-langen-zufallswert-eintragen", "bitte-unbedingt-aendern")
+_EXAMPLE_SECRET_KEY = "bitte-hier-einen-langen-zufallswert-eintragen"
+_EXAMPLE_PASSWORD = "bitte-unbedingt-aendern"
 
 _secret_key = os.environ.get("SECRET_KEY")
-if not _secret_key or _secret_key in _EXAMPLE_VALUES:
+if not _secret_key or _secret_key == _EXAMPLE_SECRET_KEY:
     raise RuntimeError(
         "SECRET_KEY ist nicht gesetzt oder noch der Beispielwert. Bitte in der .env einen zufälligen Wert "
         "hinterlegen, z.B. erzeugt mit: python3 -c \"import secrets; print(secrets.token_hex(32))\""
@@ -186,12 +187,18 @@ def seed():
     remove_orphans()  # Reste aus Versionen, die beim Loeschen nicht aufgeraeumt haben
     db.session.commit()
     cid = default_competition.id
-    if not Player.query.filter_by(is_admin=True).first():
-        pw = os.environ.get("ADMIN_PASSWORD", "admin")
-        if pw in _EXAMPLE_VALUES:
-            raise RuntimeError("ADMIN_PASSWORD ist noch der Beispielwert. Bitte in der .env ein eigenes setzen.")
-        db.session.add(Player(name=os.environ.get("ADMIN_NAME", "admin"),
-                              pw_hash=generate_password_hash(pw), is_admin=True, plays=False))
+    admins = Player.query.filter_by(is_admin=True).all()
+    # Bis 1.3.3 liess sich ein Admin mit dem Beispielpasswort anlegen
+    exposed = [p for p in admins if check_password_hash(p.pw_hash, _EXAMPLE_PASSWORD)]
+    if exposed or not admins:
+        pw = os.environ.get("ADMIN_PASSWORD", "" if exposed else "admin")
+        if not pw or pw == _EXAMPLE_PASSWORD:
+            raise RuntimeError("ADMIN_PASSWORD ist leer oder noch der Beispielwert. Bitte in der .env ein eigenes setzen.")
+        for p in exposed:
+            p.pw_hash = generate_password_hash(pw)
+        if not admins:
+            db.session.add(Player(name=os.environ.get("ADMIN_NAME", "admin"),
+                                  pw_hash=generate_password_hash(pw), is_admin=True, plays=False))
         db.session.commit()
     if JokerType.query.filter_by(competition_id=cid).count() == 0:
         for n, e, d, eff, mx in [

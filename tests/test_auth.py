@@ -219,3 +219,33 @@ def test_kein_admin_mit_dem_beispielpasswort(app, monkeypatch):
     with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
         app_module.seed()
     assert Player.query.count() == 0
+
+
+def test_bestehender_admin_behaelt_das_beispielpasswort_nicht(app, monkeypatch):
+    """Aeltere Versionen liessen es zu. Nach dem Update kaeme sonst weiter jeder damit hinein."""
+    import app as app_module
+    from werkzeug.security import check_password_hash, generate_password_hash
+    from extensions import db
+    from models import Player
+    example, admin = _env_example("ADMIN_PASSWORD"), Player.query.filter_by(is_admin=True).one()
+    before = admin.pw_hash
+    app_module.seed()
+    assert admin.pw_hash == before  # ein eigenes Passwort bleibt, egal was in der .env steht
+
+    admin.pw_hash = generate_password_hash(example)
+    db.session.commit()
+    monkeypatch.setenv("ADMIN_PASSWORD", example)
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
+        app_module.seed()
+    monkeypatch.setenv("ADMIN_PASSWORD", "ein-eigenes-passwort")
+    app_module.seed()
+    assert check_password_hash(admin.pw_hash, "ein-eigenes-passwort")
+
+
+def test_kein_admin_mit_leerem_passwort(app, monkeypatch):
+    import app as app_module
+    from models import Player
+    Player.query.delete()
+    monkeypatch.setenv("ADMIN_PASSWORD", "")
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
+        app_module.seed()
