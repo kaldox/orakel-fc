@@ -43,8 +43,8 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
   offenen Spieltage (bei einer ganzen Bundesliga-Saison 36 statt 306 Spiele), alle per Link.
 - `ORAKEL_BIND` in der `.env` legt fest, wo der Container lauscht (Standard
   `127.0.0.1:8090`; z. B. `8096` zum Ausprobieren im Heimnetz).
-- 32 neue Tests (111 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
-  Joker-Regeln, Zeitzone.
+- 38 neue Tests (117 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
+  Joker-Regeln, Zeitzone, Navigation.
 
 ### Behoben
 - **Tipp-Sperre 1–2 Stunden zu spät:** Anstoßzeiten sind Schweizer Zeit, der Container
@@ -59,6 +59,11 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 - Comeback-Joker: Die Regel „nur untere Tabellenhälfte“ stand in der Beschreibung, wurde
   aber nicht geprüft. Jetzt durchgesetzt.
 - Sabotage nur noch gegen Mitspielende desselben Turniers.
+- **Einführung beim ersten Login** öffnet sich wieder, und die mobile Leiste markiert den
+  aktiven Tab. Die Vorlage verglich mit veralteten Routennamen, beides tat deshalb nichts.
+- **Tests leerten die Datenbank in `DATA_DIR`:** Die Umstellung auf eine In-Memory-Datenbank
+  kam zu spät und blieb wirkungslos. Wer `pytest` neben echten Daten startete, verlor sie.
+  Die Tests nutzen jetzt immer einen Wegwerf-Ordner.
 - Spieltage in der Joker-Auswahl numerisch sortiert (1, 2, …, 10 statt 1, 10, 2).
 
 ### Geändert
