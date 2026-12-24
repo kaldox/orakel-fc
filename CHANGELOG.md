@@ -52,10 +52,11 @@ Nach dem Update melden sich alle einmal neu an.
   Bundesliga, 2. und 3. Liga, DFB-Pokal, Champions League als Vorauswahl, jedes andere
   OpenLigaDB-Kürzel frei eintragbar. Holt den Spielplan, trägt Ergebnisse nach (nach
   Verlängerung, ohne Elfmeterschießen) und übernimmt Verschiebungen, Korrekturen und die
-  Teams von K.-o.-Spielen, sobald sie feststehen. Was die Spielleitung von Hand ändert,
-  bleibt, Abweichungen stehen im Status. Vorhandene Spiele werden über Teams + Datum
-  verknüpft statt doppelt angelegt, gelöschte kommen nicht wieder. Je Turnier gilt ein
-  Wettbewerb in einer Saison: Passt ein Spielplan nicht dazu, wird nichts übernommen.
+  Teams von K.-o.-Spielen, sobald sie feststehen. Von Hand eingetragene Ergebnisse bleiben,
+  Abweichungen stehen im Status. Von Hand geänderte Anstoßzeiten und Teams gelten, bis
+  OpenLigaDB etwas Neues meldet. Vorhandene Spiele werden über Teams + Datum verknüpft statt
+  doppelt angelegt, gelöschte kommen nicht wieder. Je Turnier gilt ein Wettbewerb in einer
+  Saison: Passt ein Spielplan nicht dazu, wird nichts übernommen.
 - Hintergrund-Job (Thread im gunicorn-Worker, alle 5 Minuten) für Bot-Tipps und
   Ergebnis-Abgleich; `ORAKEL_JOBS=0` schaltet ihn ab.
 - Tippen-Seite zeigt standardmäßig nur den zuletzt gespielten und die nächsten drei

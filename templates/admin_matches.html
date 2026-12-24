@@ -110,9 +110,11 @@
         <td>
           <form method="post" action="{{ url_for('admin.admin_result', mid=m.id) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input class="score-in" name="home_goals" inputmode="numeric" value="{{ m.home_goals if m.home_goals is not none else '' }}">
+            {% set home, away = ('' if m.home_goals is none else m.home_goals), ('' if m.away_goals is none else m.away_goals) %}
+            <input type="hidden" name="loaded" value="{{ home }}:{{ away }}">
+            <input class="score-in" name="home_goals" inputmode="numeric" value="{{ home }}">
             <span class="mono">:</span>
-            <input class="score-in" name="away_goals" inputmode="numeric" value="{{ m.away_goals if m.away_goals is not none else '' }}">
+            <input class="score-in" name="away_goals" inputmode="numeric" value="{{ away }}">
             <label class="mono small" style="display:inline-flex;gap:4px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" name="surprise" {% if m.surprise %}checked{% endif %}> {{ t("Überr.") }}</label>
             <label class="mono small" style="display:inline-flex;gap:4px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" name="is_knockout" {% if m.is_knockout %}checked{% endif %}> KO</label>
             <button class="btn sm">{{ t("Speichern") }}</button>

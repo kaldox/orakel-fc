@@ -272,7 +272,7 @@ def admin_matches():
         if action == "delete":
             m = db.session.get(Match, int(request.form["id"]))
             if m and m.competition_id == comp.id:
-                if m.ext_id:
+                if m.ext_id and comp.feed_league:
                     comp.feed_ignored = " ".join((comp.feed_ignored or "").split() + [m.ext_id])
                 db.session.delete(m)
                 remove_orphans()
@@ -348,13 +348,14 @@ def admin_result(mid):
     m = db.session.get(Match, mid)
     if not m or m.competition_id != comp.id:
         abort(404)
-    try:
-        m.home_goals = int(request.form["home_goals"])
-        m.away_goals = int(request.form["away_goals"])
-        m.finished = True
-    except (ValueError, KeyError):
-        m.home_goals = m.away_goals = None
-        m.finished = False
+    home, away = request.form.get("home_goals", ""), request.form.get("away_goals", "")
+    # Seit dem Laden der Seite kann der Abgleich ein Ergebnis eingetragen haben: Unveraenderte
+    # Felder lassen es stehen.
+    if "%s:%s" % (home, away) != request.form.get("loaded"):
+        try:
+            m.home_goals, m.away_goals, m.finished = int(home), int(away), True
+        except ValueError:
+            m.home_goals, m.away_goals, m.finished = None, None, False
     m.surprise = bool(request.form.get("surprise"))
     m.is_knockout = bool(request.form.get("is_knockout"))
     db.session.commit()

@@ -4,8 +4,12 @@ Tests fuer den automatischen Spielplan/Ergebnis-Abgleich (feeds.py).
 Ohne Netzwerk: OpenLigaDB-Antworten sind hier nachgebaut (Struktur wie die
 echte API, Stand 2026-11).
 """
+import io
+import re
 import threading
 from datetime import datetime, timedelta
+
+import pytest
 
 import feeds
 from extensions import db
@@ -152,13 +156,46 @@ def test_von_hand_geaendertes_oder_geleertes_ergebnis_bleibt(app, admin_login, c
     assert _match(52).has_result is False
 
 
-def test_von_hand_gesetzte_anstosszeit_bleibt_bis_die_quelle_verschiebt(app, competition):
+@pytest.mark.parametrize("dazwischen", [[], [()]], ids=["direkt korrigiert", "erst zurueckgenommen"])
+def test_geleertes_ergebnis_kommt_wieder_wenn_die_quelle_korrigiert(app, admin_login, competition, dazwischen):
+    _feed(competition)
+
+    def match(score):
+        return oldb_match(57, "A", "B", "2026-11-01T14:30:00Z", finished=bool(score),
+                          results=[FT + score] if score else [])
+    _sync(competition, match((1, 0)))
+    admin_login.post("/admin/result/%d" % _match(57).id, data={"home_goals": "", "away_goals": ""})
+    for score in dazwischen:
+        assert _sync(competition, match(score)) == {}
+    assert _sync(competition, match((2, 1))) == {"results": 1}
+    assert (_match(57).home_goals, _match(57).away_goals) == (2, 1)
+
+
+def test_haken_setzen_aendert_ein_inzwischen_geholtes_ergebnis_nicht(app, admin_login, competition):
+    """Admin-Seite vor dem Abpfiff geladen, danach dort nur „Überr.“ angehakt."""
+    _feed(competition)
+    _sync(competition, oldb_match(58, "A", "B", "2026-11-01T14:30:00Z"))
+    mid = _match(58).id
+    page = admin_login.get("/admin/matches").get_data(as_text=True)
+    form = dict(re.findall(r'<input[^>]* name="(home_goals|away_goals|loaded)"[^>]* value="([^"]*)"',
+                           page.split("/admin/result/%d" % mid)[1].split("</form>")[0]))
+    _sync(competition, oldb_match(58, "A", "B", "2026-11-01T14:30:00Z", finished=True, results=[FT + (2, 1)]))
+    admin_login.post("/admin/result/%d" % mid, data=dict(form, surprise="on"))
+    m = _match(58)
+    assert (m.home_goals, m.away_goals, m.finished, m.surprise) == (2, 1, True, True)
+    # Was wirklich eingetippt wurde, gilt.
+    admin_login.post("/admin/result/%d" % mid, data=dict(form, home_goals="3", away_goals="1"))
+    assert (_match(58).home_goals, _match(58).away_goals, _match(58).surprise) == (3, 1, False)
+
+
+def test_von_hand_geaendertes_spiel_bleibt_bis_die_quelle_etwas_neues_meldet(app, competition):
     _feed(competition)
     _sync(competition, oldb_match(53, "A", "B", "2027-02-27T14:30:00Z"))
     _match(53).kickoff = datetime(2027, 2, 26, 20, 30)
+    _match(53).home = "Anna United"
     db.session.commit()
     assert _sync(competition, oldb_match(53, "A", "B", "2027-02-27T14:30:00Z")) == {}
-    assert _match(53).kickoff == datetime(2027, 2, 26, 20, 30)
+    assert _match(53).kickoff == datetime(2027, 2, 26, 20, 30) and _match(53).home == "Anna United"
     assert _sync(competition, oldb_match(53, "A", "B", "2027-03-02T19:30:00Z")) == {"moved": 1}
     assert _match(53).kickoff == datetime(2027, 3, 2, 20, 30)
 
@@ -185,6 +222,24 @@ def test_geloeschtes_spiel_kommt_nicht_wieder(app, admin_login, competition):
     admin_login.post("/admin/feed", data={"action": "off"})
     _feed(competition)
     assert _sync(competition, *data) == {"added": 1}
+
+
+def test_ohne_automatik_geloeschte_spiele_kommen_beim_einschalten_wieder(app, admin_login, competition):
+    _feed(competition)
+    data = [oldb_match(59, "A", "B", "2026-11-08T14:30:00Z")]
+    _sync(competition, *data)
+    admin_login.post("/admin/feed", data={"action": "off"})
+    admin_login.post("/admin/matches", data={"action": "delete", "id": _match(59).id})
+    _feed(competition)
+    assert _sync(competition, *data) == {"added": 1}
+
+
+def test_kuerzel_mit_umlaut(monkeypatch):
+    urls = []
+    monkeypatch.setattr(feeds.urllib.request, "urlopen",
+                        lambda req, timeout: urls.append(req.full_url) or io.BytesIO(b"[]"))
+    assert feeds.fetch("öbl", "2026") == []
+    assert urls == ["https://api.openligadb.de/getmatchdata/%C3%B6bl/2026"]
 
 
 def test_unlesbare_eintraege_werden_uebersprungen(app, competition):

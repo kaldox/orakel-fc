@@ -23,6 +23,7 @@ den meisten Tippspielen ueblich).
 """
 import json
 import threading
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
@@ -65,7 +66,7 @@ def current_season(today=None):
 
 
 def fetch(league, season, timeout=20):
-    url = OPENLIGADB_URL.format(league=league, season=season)
+    url = OPENLIGADB_URL.format(league=urllib.parse.quote(league), season=season)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -203,14 +204,18 @@ def _apply_row(m, r, stats):
         stats["renamed"] += 1
     current = [m.home_goals, m.away_goals] if m.has_result else None
     score = list(r["score"]) if r["score"] else None
-    if current != score and (score or not r["finished"]):
-        if current == seen.get("score"):  # leer oder vom letzten Abgleich, nicht von Hand
+    if current:
+        untouched = current == seen.get("score")
+    else:  # leer, oder von Hand geloescht: das bleibt, solange die Quelle dasselbe meldet
+        untouched = score != seen.get("score")
+    if untouched and (score or not r["finished"]):
+        state["score"] = score
+        if current != score:
             m.home_goals, m.away_goals = score or (None, None)
             m.finished = score is not None
-            state["score"] = score
             stats["corrected" if current else "results"] += 1
-        elif score:
-            stats["conflicts"] += 1
+    elif score and score != current:
+        stats["conflicts"] += 1
     m.ext_id = r["ext_id"]
     m.feed_state = json.dumps(state, ensure_ascii=False)
 
