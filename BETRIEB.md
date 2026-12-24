@@ -1,18 +1,20 @@
 # Betrieb & Produktion – ORAKEL FC
 
-Diese Anleitung beschreibt den **laufenden Betrieb** deiner Installation: HTTPS,
-Reverse Proxy, Zertifikate, Sicherheit, Backups und Updates. Sie ist auf dein
-tatsächliches Setup zugeschnitten:
+Diese Anleitung beschreibt den laufenden Betrieb: HTTPS, Reverse Proxy, Zertifikate,
+Sicherheit, Backups und Updates. Als Beispiel dient dieser Aufbau:
 
-- **Raspberry Pi** (`dockert`) mit **Docker**
-- **Nginx Proxy Manager (NPM)** als Reverse Proxy (Container)
-- Domain **example.com** mit Subdomains, Port 80/443 im Router auf den Pi weitergeleitet
-- ORAKEL FC läuft als Container im gemeinsamen Docker-Netz **`proxy`**, ohne eigenen Host-Port
+- ein Raspberry Pi mit Docker
+- Nginx Proxy Manager (NPM) als Reverse Proxy, ebenfalls als Container
+- die Domain `example.com`, Port 80 und 443 im Router auf den Pi weitergeleitet
+- ORAKEL FC und NPM im gemeinsamen Docker-Netz `proxy`
 
-> Hinweis: In deinem Setup übernimmt **NPM** die Aufgaben „HTTPS", „Reverse Proxy"
-> und „Zertifikatserneuerung" automatisch. Du brauchst **kein** separates Nginx/Caddy
-> und **kein** certbot auf dem Pi. Die mitgelieferte Datei `orakel-fc.nginx.conf` ist
-> nur für ein klassisches Host-Nginx gedacht und in deinem Fall **nicht** in Gebrauch.
+Das Netz `proxy` muss vor dem ersten Start vorhanden sein: `docker network create proxy`.
+Der NPM-Container muss ebenfalls daran hängen, sonst erreicht er die App nicht. In den
+Befehlen unten heißt er `Nginx_Proxy_Manager`; wie er bei dir heißt, zeigt `docker ps`.
+
+> NPM übernimmt HTTPS, Reverse Proxy und die Erneuerung der Zertifikate. Ein eigenes
+> nginx, Caddy oder certbot auf dem Pi brauchst du dann nicht. Die mitgelieferte Datei
+> `orakel-fc.nginx.conf` ist für ein nginx gedacht, das direkt auf dem Server läuft.
 
 ---
 
@@ -31,8 +33,9 @@ Nginx Proxy Manager  →  TLS/HTTPS, wählt per Hostname den Dienst
 orakel-fc  →  gunicorn :8090  →  Flask  →  SQLite (/app/data/orakel.db)
 ```
 
-Jede Schicht hat eine Aufgabe. Die App selbst veröffentlicht **keinen** Port – nur
-NPM erreicht sie intern. Das verhindert Port-Konflikte und hält die App aus dem LAN.
+Die App veröffentlicht nur einen lokalen Port (`127.0.0.1:8090`), der vom Pi selbst aus
+erreichbar ist. Alle anderen kommen über NPM. Liegt auf 8090 schon ein anderer Dienst,
+ändert `ORAKEL_BIND` in der `.env` den Port, zum Beispiel `127.0.0.1:8097`.
 
 ---
 
@@ -55,6 +58,10 @@ Im NPM-Web-UI unter **Hosts → Proxy Hosts → Add Proxy Host**:
 - HSTS Enabled: **an** (sorgt dafür, dass Browser nur noch HTTPS nutzen)
 - Let's-Encrypt-AGB akzeptieren → **Save**
 
+Läuft die Seite über HTTPS, in der `.env` `COOKIE_SECURE=1` setzen und
+`docker compose up -d` ausführen. Der Browser schickt das Login-Cookie dann nur noch
+verschlüsselt.
+
 Voraussetzungen, damit das Zertifikat ausgestellt werden kann:
 - DNS-A-Record der Subdomain zeigt auf deine WAN-IP.
 - Router leitet Port **80 und 443** auf den Pi weiter (80 wird für die Domain-Prüfung gebraucht).
@@ -75,8 +82,7 @@ Wichtig ist nur, dass Port 80 von außen erreichbar bleibt – sonst scheitert d
 
 ## 4. Sicherheits-Header
 
-**Die App setzt die wichtigsten Sicherheitsheader ab sofort selbst** – du musst
-dafür nichts tun. Bei jeder Antwort werden gesetzt:
+Die App setzt die wichtigsten Sicherheitsheader selbst. Bei jeder Antwort werden gesetzt:
 
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: SAMEORIGIN`
@@ -127,12 +133,13 @@ docker exec orakel-fc rm -f /app/data/_backup.db
 find "$BACKUP_DIR" -name 'orakel-*.db' -mtime +30 -delete
 echo "Backup: $BACKUP_DIR/orakel-$TS.db"
 ```
-Ausführbar machen und täglich um 03:00 per Cron laufen lassen:
+Einmal von Hand starten (legt auch `~/backups` an), dann täglich um 03:00 per Cron:
 ```bash
 chmod +x ~/backup-orakel.sh
+~/backup-orakel.sh
 crontab -e
 # folgende Zeile einfügen:
-0 3 * * * /home/docker/backup-orakel.sh >> /home/docker/backups/backup.log 2>&1
+0 3 * * * $HOME/backup-orakel.sh >> $HOME/backups/backup.log 2>&1
 ```
 
 ### 5.2 NPM-Daten sichern
@@ -247,6 +254,8 @@ sich Passwörter nicht auslesen – wenn jemand seins vergisst, setzt du unter
   gebaut (kein Registry-Image) und daher **nicht** automatisch verändert – Updates
   machst du bewusst über Abschnitt 6.
 - Für ~5–15 Mitspieler:innen sind 1 gunicorn-Worker + SQLite mehr als genug.
+- Die App läuft im Container als eigener Benutzer `orakel`, nicht als root. Einen
+  vorhandenen `data/`-Ordner übernimmt sie beim Start.
 - Die Zeitsperre der Tipps richtet sich nach `APP_TIMEZONE` (Standard Europe/Zurich),
   unabhängig von der Zeitzone des Containers. Die Uhr selbst muss stimmen (`timedatectl`).
   Bis 1.3.3 galt die Container-Uhr (UTC) – Tipps wurden dadurch 1–2 Stunden zu spät gesperrt.
