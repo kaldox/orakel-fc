@@ -75,3 +75,15 @@ def test_json_import_zweimal_legt_nichts_doppelt_an(app, admin_login):
     with app.app_context():
         assert Match.query.count() == 2
     assert "2 matches already existed and were skipped." in seite
+
+
+def test_ausgeschaltete_challenge_verschwindet_ausser_sie_zaehlt_schon(admin_login, competition):
+    from extensions import db
+    from models import Challenge
+    first, second, third = Challenge.query.filter_by(competition_id=competition.id).limit(3).all()
+    first.active = second.active = False
+    second.winner_player_id = 1
+    db.session.commit()
+    seite = admin_login.get("/challenges").get_data(as_text=True)
+    assert first.title not in seite
+    assert second.title in seite and third.title in seite

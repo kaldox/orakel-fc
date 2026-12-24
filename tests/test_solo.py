@@ -193,3 +193,34 @@ def test_tippen_seite_zeigt_nur_aktuelle_spieltage(app, admin_login, competition
     assert "/tips?alle=1" in html
     html = admin_login.get("/tips?alle=1").get_data(as_text=True)
     assert "F1 " in html and "O9 " in html
+
+
+def test_tippen_seite_zeigt_naechsten_spieltag_trotz_verlegter_spiele(app, admin_login, competition):
+    """Nachholspiele halten alte Spieltage offen. Sie duerfen den naechsten
+    Spieltag nicht verdraengen."""
+    for md in range(1, 5):
+        mkmatch(competition, home="F%d" % md, md=str(md), minutes=-1440 * (10 - md), score=(1, 0))
+        mkmatch(competition, home="Nachholspiel%d" % md, md=str(md), minutes=1440 * (60 + md))
+    for md in range(5, 10):
+        mkmatch(competition, home="O%d" % md, md=str(md), minutes=1440 * (md - 4))
+    html = admin_login.get("/tips").get_data(as_text=True)
+    assert all("O%d " % md in html for md in (5, 6, 7)) and "O8 " not in html
+    assert "F4 " in html and "F3 " not in html          # der zuletzt gespielte bleibt sichtbar
+
+
+def test_abgesagtes_spiel_haelt_seinen_spieltag_nicht_offen(app, admin_login, competition):
+    """Anpfiff vorbei, aber nie ein Ergebnis: belegte frueher auf Dauer einen der drei Plaetze."""
+    for md in (1, 2):
+        mkmatch(competition, home="F%d" % md, md=str(md), minutes=-1440 * (10 - md))
+    for md in range(3, 7):
+        mkmatch(competition, home="O%d" % md, md=str(md), minutes=1440 * md)
+    html = admin_login.get("/tips").get_data(as_text=True)
+    assert "O5 " in html and "O6 " not in html
+    assert "F2 " in html and "F1 " not in html
+
+
+def test_speichern_bleibt_in_der_ansicht_aller_spieltage(app, admin_login, competition):
+    m = mkmatch(competition, minutes=600)
+    data = {"match_id": m.id, "home": 1, "away": 0}
+    assert admin_login.post("/tips?alle=1", data=data).headers["Location"] == "/tips?alle=1#m%d" % m.id
+    assert admin_login.post("/tips", data=data).headers["Location"] == "/tips#m%d" % m.id

@@ -120,11 +120,12 @@ def tips():
     for m in all_matches:
         groups.setdefault(m.matchday, []).append(m)
     # Ganze Saison (z.B. 306 Bundesliga-Spiele) waere auf dem Handy eine
-    # endlose Liste: standardmaessig nur den letzten abgeschlossenen und die
-    # naechsten offenen Spieltage zeigen, der Rest auf Klick.
-    done_days = [md for md, ms in groups.items() if all(m.has_result for m in ms)]
-    open_days = [md for md in groups if md not in done_days]
-    keep = set(done_days[-1:]) | set(open_days[:TIPS_OPEN_DAYS])
+    # endlose Liste: standardmaessig nur den zuletzt gespielten und die
+    # naechsten Spieltage zeigen, der Rest auf Klick. Sortiert nach dem
+    # naechsten Anpfiff, damit sich verlegte Spiele nicht vordraengen.
+    coming = list(dict.fromkeys(m.matchday for m in all_matches if not m.locked))[:TIPS_OPEN_DAYS]
+    played = [md for md, ms in groups.items() if md not in coming and any(m.locked for m in ms)]
+    keep = coming + played[-1:]
     hidden = [md for md in groups if md not in keep] if request.args.get("alle") != "1" else []
     for md in hidden:
         del groups[md]
@@ -283,7 +284,10 @@ def challenges():
     comp = require_competition()
     if comp.simple_mode:
         return redirect(url_for("public.dashboard"))
-    items = Challenge.query.filter_by(competition_id=comp.id).order_by(Challenge.id).all()
+    # Ausgeschaltete verschwinden, ausser sie zaehlen schon fuer jemanden.
+    items = (Challenge.query.filter_by(competition_id=comp.id)
+             .filter(db.or_(Challenge.active.is_(True), Challenge.winner_player_id.isnot(None)))
+             .order_by(Challenge.id).all())
     return render_template("challenges.html", items=items,
                            pmap={p.id: p.name for p in Player.query.all()})
 
