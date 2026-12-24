@@ -34,6 +34,9 @@ h3{font-size:16px;margin:0 0 6px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
 .grid{display:grid;gap:13px}
 .g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+/* Bot-Auswahl im Admin (Solo & Computer-Gegner) */
+.botopt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);cursor:pointer;color:inherit;font-size:14px}
+.botopt input{margin-top:3px}
 @media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
 
 table{width:100%;border-collapse:collapse;font-size:14px}

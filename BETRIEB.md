@@ -247,5 +247,9 @@ sich Passwörter nicht auslesen – wenn jemand seins vergisst, setzt du unter
   gebaut (kein Registry-Image) und daher **nicht** automatisch verändert – Updates
   machst du bewusst über Abschnitt 6.
 - Für ~5–15 Mitspieler:innen sind 1 gunicorn-Worker + SQLite mehr als genug.
-- Die Zeitsperre der Tipps richtet sich nach der **Serverzeit** des Pi
-  (Europe/Zurich). Stelle sicher, dass die Pi-Uhr korrekt geht (`timedatectl`).
+- Die Zeitsperre der Tipps richtet sich nach `APP_TIMEZONE` (Standard Europe/Zurich),
+  unabhängig von der Zeitzone des Containers. Die Uhr selbst muss stimmen (`timedatectl`).
+  Bis 1.3.3 galt die Container-Uhr (UTC) – Tipps wurden dadurch 1–2 Stunden zu spät gesperrt.
+- Für Computer-Gegner und automatische Ergebnisse läuft in der App ein Hintergrund-Job
+  (alle 5 Minuten). Er braucht ausgehenden Zugriff auf `api.openligadb.de`; abschalten mit
+  `ORAKEL_JOBS=0` in der `.env`.

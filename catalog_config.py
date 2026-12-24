@@ -20,7 +20,7 @@ EFFECTS = [("manual", "manuell (per Punkte-Anpassung)"),
 EFFECT_HELP = {
     "double":   "Such dir ein Spiel aus – deine Punkte aus diesem Spiel werden verdoppelt. Ideal, wenn du dir bei einem Spiel sicher bist.",
     "lucky":    "Holst du an einem Spieltag 0 Punkte, bekommst du trotzdem 3 Punkte geschenkt. Ein Sicherheitsnetz für schlechte Tage.",
-    "triple":   "Verdreifacht alle deine Punkte eines kompletten Spieltags. Gedacht zum Aufholen, wenn du hinten liegst.",
+    "triple":   "Verdreifacht alle deine Punkte eines kompletten Spieltags. Zum Aufholen: Zünden kann ihn nur, wer gerade in der unteren Tabellenhälfte steht.",
     "allin":    "Alles auf einen Tag: Triffst du beim gewählten Spiel die Tendenz (Sieg/Unentschieden/Niederlage), zählt dein Tagesertrag dreifach – sonst gibt es an dem Tag 0 Punkte. Hohes Risiko, hohe Belohnung.",
     "sabotage": "Halbiere die Punkte eines Mitspielers an einem Spieltag deiner Wahl. Du wählst Ziel und Spieltag aus.",
     "shield":   "Schützt dich an einem Spieltag vor einer Sabotage. Greift dich jemand an, passiert nichts.",

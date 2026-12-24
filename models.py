@@ -4,9 +4,30 @@ Datenbankmodelle fuer ORAKEL FC.
 
 Alle SQLAlchemy-Modelle an einer Stelle, getrennt von Routen und Logik.
 """
+import os
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from extensions import db
+
+# Zeitzone, in der Anstosszeiten gespeichert und verglichen werden. Bewusst
+# unabhaengig von der Systemzeit: Ein Docker-Container laeuft sonst in UTC und
+# wuerde Tipps 1-2 Stunden zu spaet sperren.
+APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Europe/Zurich")
+_TZ = ZoneInfo(APP_TIMEZONE)
+
+
+def now_local():
+    """Aktuelle Wanduhrzeit in APP_TIMEZONE, ohne Zeitzonen-Info - im selben
+    Format wie Match.kickoff gespeichert ist."""
+    return datetime.now(_TZ).replace(tzinfo=None)
+
+
+def to_local(dt_utc):
+    """UTC-Zeitpunkt (aware oder naiv als UTC gemeint) -> naive Ortszeit."""
+    if dt_utc.tzinfo is None:
+        dt_utc = dt_utc.replace(tzinfo=timezone.utc)
+    return dt_utc.astimezone(_TZ).replace(tzinfo=None)
 
 
 def utcnow():
@@ -24,6 +45,9 @@ class Player(db.Model):
     is_admin = db.Column(db.Boolean, default=False)
     plays = db.Column(db.Boolean, default=True)  # veraltet, ungenutzt seit Membership.plays (Abwaertskompatibilitaet)
     created_at = db.Column(db.DateTime, default=utcnow)
+    # Computer-Gegner (siehe bots.py): kein Login moeglich, tippt automatisch.
+    is_bot = db.Column(db.Boolean, default=False)
+    bot_strategy = db.Column(db.String(20))
 
 
 class Competition(db.Model):
@@ -41,6 +65,13 @@ class Competition(db.Model):
     active = db.Column(db.Boolean, default=True)
     sort_order = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=utcnow)
+    # Automatischer Spielplan/Ergebnisse (siehe feeds.py). feed_league ist das
+    # OpenLigaDB-Kuerzel (z.B. "bl1"), feed_season das Startjahr ("2026").
+    feed_league = db.Column(db.String(40))
+    feed_season = db.Column(db.String(10))
+    feed_auto = db.Column(db.Boolean, default=False)
+    feed_synced_at = db.Column(db.DateTime)
+    feed_status = db.Column(db.String(300))
 
 
 class Membership(db.Model):
@@ -65,6 +96,9 @@ class Match(db.Model):
     is_knockout = db.Column(db.Boolean, default=False)
     surprise = db.Column(db.Boolean, default=False)
     finished = db.Column(db.Boolean, default=False)
+    # ID des Spiels in der externen Quelle (z.B. "oldb:83221"), damit
+    # Verschiebungen und Ergebnisse dem richtigen Spiel zugeordnet werden.
+    ext_id = db.Column(db.String(40))
 
     @property
     def has_result(self):
@@ -72,7 +106,7 @@ class Match(db.Model):
 
     @property
     def locked(self):
-        return datetime.now() >= self.kickoff
+        return now_local() >= self.kickoff
 
 
 class Tip(db.Model):

@@ -9,6 +9,7 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 
 | Version | Datum | Das Wichtigste |
 |---|---|---|
+| [1.4.0](#140--2026-12-24) | 2026-12-24 | Solo-Modus mit Computer-Gegnern, Spielplan & Ergebnisse automatisch (OpenLigaDB), Tipp-Sperre in Ortszeit, Joker-Regeln abgesichert |
 | [1.3.3](#133--2026-11-05) | 2026-11-05 | Container ohne root, Flask-WTF 1.3.0, Docker-Test in der CI, Doku aufgeräumt |
 | [1.3.2](#132--2026-09-26) | 2026-09-26 | gunicorn-Sicherheitsupdate, Start-Test in der CI |
 | [1.3.1](#131--2026-09-02) | 2026-09-02 | Sicherheitsrichtlinie, Beitragsleitfaden, CI mit allen Tests |
@@ -20,10 +21,49 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 
 ## [Unreleased]
 
+## [1.4.0] – 2026-12-24
+
+### Hinzugefügt
+- **Solo-Modus:** Unter Admin → „Solo & Computer-Gegner“ kann die Spielleitung selbst
+  mitspielen (eigene Mitgliedschaft im Turnier, kein zweites Konto nötig) und
+  Computer-Gegner dazuschalten: Form-Orakel (Form der letzten Spiele, wie der
+  Tipp-Vorschlag), Heimvorteil (immer 2:1), Remis-König (immer 1:1) und Zufall (typische
+  Ergebnisse nach Häufigkeit, pro Spiel reproduzierbar). Bots tippen 2 Stunden vor
+  Anpfiff, nie danach, spielen keine Joker/Risiko-Tipps, können sich nicht einloggen und
+  zählen nicht zur „Tipp der Gruppe“. Ihre Tipps stehen nach Anpfiff im Info-Panel.
+- **Spielplan & Ergebnisse automatisch** von OpenLigaDB (frei, ohne API-Schlüssel):
+  Bundesliga, 2. und 3. Liga, DFB-Pokal, Champions League als Vorauswahl, jedes andere
+  OpenLigaDB-Kürzel frei eintragbar. Holt den Spielplan, übernimmt Verschiebungen und
+  trägt Ergebnisse nach (nach Verlängerung, ohne Elfmeterschießen). Von Hand
+  eingetragene Ergebnisse werden nie überschrieben, Abweichungen stehen im Status.
+  Bereits vorhandene Spiele werden über Teams + Datum verknüpft statt doppelt angelegt.
+- Hintergrund-Job (Thread im gunicorn-Worker, alle 5 Minuten) für Bot-Tipps und
+  Ergebnis-Abgleich; `ORAKEL_JOBS=0` schaltet ihn ab.
+- Tippen-Seite zeigt standardmäßig nur den letzten abgeschlossenen und die nächsten drei
+  offenen Spieltage (bei einer ganzen Bundesliga-Saison 36 statt 306 Spiele), alle per Link.
+- `ORAKEL_BIND` in der `.env` legt fest, wo der Container lauscht (Standard
+  `127.0.0.1:8090`; z. B. `8096` zum Ausprobieren im Heimnetz).
+- 32 neue Tests (111 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
+  Joker-Regeln, Zeitzone.
+
+### Behoben
+- **Tipp-Sperre 1–2 Stunden zu spät:** Anstoßzeiten sind Schweizer Zeit, der Container
+  lief aber in UTC – Tipps blieben nach dem Anpfiff noch offen. Die App rechnet jetzt
+  immer in `APP_TIMEZONE` (Standard Europe/Zurich), unabhängig von der Systemzeit.
+  Neue Abhängigkeit `tzdata`.
+- **Spieltag-Joker rückwirkend einsetzbar:** Verdreifacher, Glücksjoker, Schutzschild
+  und Sabotage ließen sich für schon gespielte Spieltage zünden (z. B. ×3 auf den
+  eigenen besten Spieltag). Jetzt nur noch für Spieltage, an denen noch kein Spiel
+  angepfiffen ist; Spiel-Joker nur vor Anpfiff (auch serverseitig geprüft, nicht nur in
+  der Auswahlliste).
+- Comeback-Joker: Die Regel „nur untere Tabellenhälfte“ stand in der Beschreibung, wurde
+  aber nicht geprüft. Jetzt durchgesetzt.
+- Sabotage nur noch gegen Mitspielende desselben Turniers.
+- Spieltage in der Joker-Auswahl numerisch sortiert (1, 2, …, 10 statt 1, 10, 2).
+
 ### Geändert
 - CI: `actions/checkout` v4 → v7 und `actions/setup-python` v5 → v7. Beide laufen auf
-  Node.js 24; GitHub hatte vor dem auslaufenden Node.js 20 gewarnt. Betrifft nur die CI,
-  nicht die App.
+  Node.js 24; GitHub hatte vor dem auslaufenden Node.js 20 gewarnt.
 
 ## [1.3.3] – 2026-11-05
 
@@ -142,7 +182,8 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 - Docker-Setup, Admin-Bereich, Import des WM-2026-Spielplans.
 - Handy-Optimierung, PWA, zweisprachige Dokumentation.
 
-[Unreleased]: https://github.com/kaldox/orakel-fc/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/kaldox/orakel-fc/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/kaldox/orakel-fc/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/kaldox/orakel-fc/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/kaldox/orakel-fc/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/kaldox/orakel-fc/compare/v1.3.0...v1.3.1

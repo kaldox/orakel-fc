@@ -7,7 +7,7 @@ passt zum Selfhosted-Prinzip von ORAKEL FC). Reine Berechnungslogik, analog
 zu scoring.py: kein Flask-Request-Kontext noetig, gut isoliert testbar.
 """
 from extensions import db
-from models import Match, Tip
+from models import Match, Player, Tip
 
 FORM_LIMIT = 5
 H2H_LIMIT = 5
@@ -55,8 +55,10 @@ def head_to_head(competition_id, team_a, team_b, before_kickoff, limit=H2H_LIMIT
 def tip_distribution(match_id):
     """Tendenz-Verteilung aller bisher abgegebenen Tipps zu einem Spiel
     (Heimsieg/Remis/Auswaertssieg in Prozent). None, wenn noch niemand
-    getippt hat."""
-    tips = Tip.query.filter_by(match_id=match_id).all()
+    getippt hat. Computer-Gegner zaehlen nicht mit - "die Gruppe" sind
+    die Menschen."""
+    tips = (Tip.query.join(Player, Player.id == Tip.player_id)
+            .filter(Tip.match_id == match_id, Player.is_bot.isnot(True)).all())
     home = draw = away = 0
     for t in tips:
         if t.home > t.away:
@@ -144,10 +146,13 @@ def match_stats(match, my_tip=None):
     home_form = team_form(match.competition_id, match.home, match.kickoff)
     away_form = team_form(match.competition_id, match.away, match.kickoff)
     h2h = head_to_head(match.competition_id, match.home, match.away, match.kickoff)
+    from bots import bot_tips_for_match  # spaeter Import: bots importiert stats
     reveal_group = match.locked or my_tip is not None
+    bot_tips = bot_tips_for_match(match)
     return {
         "home_form": home_form, "away_form": away_form, "h2h": h2h,
         "group": tip_distribution(match.id) if reveal_group else None,
         "recommendation": recommend_tip(match, home_form, away_form, h2h),
-        "has_anything": bool(home_form or away_form or h2h),
+        "bots": bot_tips,
+        "has_anything": bool(home_form or away_form or h2h or bot_tips),
     }

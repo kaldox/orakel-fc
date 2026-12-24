@@ -10,10 +10,13 @@ from extensions import db
 from models import (Adjustment, Award, Challenge, ChaosEvent, Competition,
                      JokerPlay, JokerType, Match, Membership, Mission,
                      MissionAssignment, Player, Tip, utcnow)
-from auth import admin_required
+from auth import admin_required, current_player
 from competitions import FORMAT_PRESETS, current_competition, require_competition, unique_slug
 from i18n_helpers import t
 from catalog_config import CATALOGS, coerce
+from bots import BOTS, active_bot_strategies, set_bot_active
+from competitions import self_membership
+import feeds
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -67,7 +70,70 @@ def admin_home():
              "jokers": JokerType.query.filter_by(competition_id=comp.id).count(),
              "missions": Mission.query.filter_by(competition_id=comp.id).count()}
     return render_template("admin_home.html", stats=stats, catalogs=CATALOGS, comp=comp,
-                           competition_count=Competition.query.count())
+                           competition_count=Competition.query.count(),
+                           i_play=self_membership(current_player(), comp) is not None,
+                           bots=BOTS, active_bots=active_bot_strategies(comp))
+
+
+@admin_bp.route("/solo", methods=["POST"])
+@admin_required
+def admin_solo():
+    """Selbst mitspielen + Computer-Gegner fuer das aktuelle Turnier."""
+    comp = require_competition()
+    action = request.form.get("action")
+    if action == "selfplay":
+        me = current_player()
+        mem = self_membership(me, comp)
+        if request.form.get("on") == "1" and not mem:
+            db.session.add(Membership(player_id=me.id, competition_id=comp.id, plays=True))
+            flash(t("Du spielst jetzt in '{c}' selbst mit.", c=comp.name), "ok")
+        elif request.form.get("on") != "1" and mem:
+            db.session.delete(mem)
+            flash(t("Du spielst in '{c}' nicht mehr mit. Deine Tipps bleiben gespeichert.", c=comp.name), "ok")
+        db.session.commit()
+    elif action == "bots":
+        wanted = set(request.form.getlist("bot"))
+        for strategy in BOTS:
+            set_bot_active(comp, strategy, strategy in wanted)
+        flash(t("Computer-Gegner gespeichert."), "ok")
+    return redirect(url_for("admin.admin_home"))
+
+
+@admin_bp.route("/feed", methods=["POST"])
+@admin_required
+def admin_feed():
+    """Automatischer Spielplan/Ergebnisse von OpenLigaDB fuer das aktuelle Turnier."""
+    comp = require_competition()
+    action = request.form.get("action", "save")
+    if action == "off":
+        comp.feed_league = None
+        comp.feed_auto = False
+        comp.feed_status = None
+        db.session.commit()
+        flash(t("Automatik ausgeschaltet. Bereits geholte Spiele bleiben."), "ok")
+        return redirect(url_for("admin.admin_matches"))
+    if action == "save":
+        league = (request.form.get("league_custom") or request.form.get("league") or "").strip()
+        season = (request.form.get("season") or "").strip()
+        if not league or not league.replace("_", "").replace("-", "").isalnum() or len(league) > 40:
+            flash(t("Bitte einen Wettbewerb auswählen."), "error")
+            return redirect(url_for("admin.admin_matches"))
+        if season and not (season.isdigit() and len(season) == 4):
+            flash(t("Saison bitte als Startjahr angeben, z. B. 2026 für 2026/27."), "error")
+            return redirect(url_for("admin.admin_matches"))
+        comp.feed_league = league
+        comp.feed_season = season or feeds.current_season()
+        comp.feed_auto = bool(request.form.get("auto"))
+        db.session.commit()
+    if not comp.feed_league:
+        flash(t("Bitte einen Wettbewerb auswählen."), "error")
+        return redirect(url_for("admin.admin_matches"))
+    stats = feeds.sync_competition(comp)
+    if stats is None:
+        flash(t(comp.feed_status or "Abgleich fehlgeschlagen."), "error")
+    else:
+        flash(t("Abgleich mit OpenLigaDB: {status}", status=comp.feed_status), "ok")
+    return redirect(url_for("admin.admin_matches"))
 
 
 @admin_bp.route("/wettbewerbe", methods=["GET", "POST"])
@@ -184,7 +250,7 @@ def admin_players():
                     db.session.commit()
                 flash(t("Spieler:in angelegt."), "ok")
         return redirect(url_for("admin.admin_players"))
-    all_players = Player.query.order_by(Player.id).all()
+    all_players = Player.query.filter(Player.is_bot.isnot(True)).order_by(Player.id).all()
     memberships = {m.player_id: m for m in Membership.query.filter_by(competition_id=comp.id).all()}
     non_members = [p for p in all_players if not p.is_admin and p.id not in memberships]
     return render_template("admin_players.html", players=all_players, memberships=memberships,
@@ -232,7 +298,8 @@ def admin_matches():
     edit = db.session.get(Match, int(request.args["edit"])) if request.args.get("edit") else None
     if edit and edit.competition_id != comp.id:
         edit = None
-    return render_template("admin_matches.html", matches=matches, edit=edit, comp=comp)
+    return render_template("admin_matches.html", matches=matches, edit=edit, comp=comp,
+                           feed_presets=feeds.PRESETS, default_season=feeds.current_season())
 
 
 @admin_bp.route("/matches/import", methods=["POST"])
@@ -297,7 +364,8 @@ def admin_assign():
         return redirect(url_for("admin.admin_assign"))
     member_ids = [m.player_id for m in Membership.query.filter_by(competition_id=comp.id, plays=True).all()]
     return render_template("admin_assign.html",
-                           players=Player.query.filter(Player.id.in_(member_ids)).all() if member_ids else [],
+                           players=Player.query.filter(Player.id.in_(member_ids),
+                                                       Player.is_bot.isnot(True)).all() if member_ids else [],
                            missions=Mission.query.filter_by(active=True, competition_id=comp.id).all(),
                            assignments=MissionAssignment.query.filter_by(competition_id=comp.id).all(),
                            pmap={p.id: p.name for p in Player.query.all()},

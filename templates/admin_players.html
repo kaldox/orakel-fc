@@ -41,8 +41,8 @@
       <tr><td class="mono muted">{{ p.id }}</td><td><b>{{ p.name }}</b></td>
         <td>{% if p.is_admin %}<span class="tag gold">{{ t("Admin") }}</span>{% endif %}</td>
         <td>
-          {% if p.is_admin %}<span class="muted small">–</span>
-          {% elif mem %}<span class="tag green">{{ t("spielt mit") }}</span>
+          {% if mem %}<span class="tag green">{{ t("spielt mit") }}</span>
+          {% elif p.is_admin %}<span class="muted small">–</span>
           {% else %}<span class="tag muted">{{ t("nicht dabei") }}</span>{% endif %}
         </td>
         <td class="r" style="white-space:nowrap">

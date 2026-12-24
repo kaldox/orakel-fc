@@ -13,6 +13,8 @@ import os
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production")
 os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("ADMIN_NAME", "admin")
+# Kein Hintergrund-Thread in Tests; Jobs werden dort direkt aufgerufen.
+os.environ["ORAKEL_JOBS"] = "0"
 
 import pytest
 

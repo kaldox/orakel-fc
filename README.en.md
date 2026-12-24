@@ -11,7 +11,7 @@
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-%E2%9C%93-success)
 ![UI](https://img.shields.io/badge/UI-EN%20%2F%20DE-informational)
-[![Version](https://img.shields.io/badge/version-1.3.3-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-informational)](CHANGELOG.md)
 
 [🇩🇪 Deutsch](README.md) · **🇬🇧 English**
 
@@ -25,6 +25,8 @@
 
 - ⚽ **Predictions** that lock at kickoff, plus one risk pick per matchday (×2 / −4)
 - 📊 **Per-match info panel**: both teams' recent form, head-to-head record, and how the group is predicting — all from the tournament's own data, no external API needed
+- 🎮 **Solo mode**: play alone against **computer opponents** (form oracle, home advantage, draw king, random) – the admin can join in as a player
+- ⚡ **Automatic schedule & results** from [OpenLigaDB](https://www.openligadb.de) (Bundesliga, 2./3. Liga, DFB-Pokal, Champions League and more) – results shortly after the final whistle, no typing
 - 🏟️ **Multiple tournaments/leagues in parallel** (e.g. league + cup at the same time) — with just one tournament, everything stays exactly as simple as before, no switcher shown
 - 🏆 **Live standings** with a deterministic scoring engine (tendency / goal difference / exact, knockout & underdog bonus) — works the same for a league, a cup, group+knockout, or a Swiss-model format
 - 🃏 **Jokers** with automatic effects (double, sabotage, shield, swap, …) — fully extensible
@@ -116,13 +118,35 @@ Prefer a different reverse proxy? **Nginx Proxy Manager** or **Caddy** work just
 | Step | Where | What |
 |--------|-----|-----|
 | **Create players** | Admin → Players | Name + password for each participant |
-| **Enter the fixtures** | Admin → Matches | Add matches one by one **or** import as JSON |
+| **Enter the fixtures** | Admin → Matches | Pick a competition and fetch it automatically, add matches one by one **or** import as JSON |
 | **Assign secret missions** | Admin → Assign missions | Each player gets one — only they can see it |
 | **Predictions** | Players, under "Predict" | Locks automatically at kickoff |
-| **Enter results** | Admin → Matches | Score, optionally flag "surprise"/"knockout" |
+| **Enter results** | Admin → Matches | Automatic (OpenLigaDB) or by hand: score, optionally flag "surprise"/"knockout" |
 | **Jokers** | Players under "Jokers", admin sees "Joker plays" | Automatic effects calculate themselves |
 | **Special cases** | Admin → Adjustments | Manual bonus/malus with a reason |
 | **Challenge/award winners** | Admin → Catalog | Pick a winner, points are added automatically |
+
+### Solo mode & computer opponents
+Under **Admin → Solo & computer opponents**:
+
+- **Play myself**: you predict with your admin account and appear in the standings.
+- Add **computer opponents**. They predict automatically 2 hours before kick-off, appear in the standings like everyone else and reveal their predictions after kick-off via the ℹ️ next to the match:
+
+| Bot | Strategy |
+|---|---|
+| 🤖 Form-Orakel | recent form (like the prediction suggestion) |
+| 🤖 Heimvorteil | always 2:1 |
+| 🤖 Remis-König | always 1:1 |
+| 🤖 Zufall | a typical football score, rolled by frequency |
+
+Bots play no jokers and no risk predictions, cannot log in and don't count towards "the group's prediction".
+
+### Automatic schedule & results (OpenLigaDB)
+Under **Admin → Matches → Automatic schedule & results** pick a competition (or enter any
+[OpenLigaDB shortcut](https://api.openligadb.de/getavailableleagues)) – the app fetches the schedule and then updates
+results and rescheduled kick-offs every few minutes. The score after extra time counts, without penalties. Results you
+entered by hand are never overwritten; if the source disagrees, the status says so. The container needs outbound access to
+`api.openligadb.de`.
 
 ### Fixture import (JSON)
 Paste a list under *Admin → Matches*:
@@ -208,7 +232,7 @@ See `BETRIEB.md` for a ready-made backup script and a more detailed update flow.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 pip install pytest
-python3 -m pytest tests/      # 79 tests: scoring, login/brute-force/open-redirect, routes, competitions, import, stats
+python3 -m pytest tests/      # 111 tests: scoring, login, routes, competitions, import, stats, bots, OpenLigaDB, joker rules
 ```
 
 ---
@@ -228,12 +252,15 @@ orakel-fc/
 ├── i18n_helpers.py            # language-selection logic (uses i18n.py)
 ├── i18n.py                    # translation table (German → English)
 ├── catalog_config.py          # shared config for joker effects & admin catalogs
+├── bots.py                    # computer opponents (strategies, automatic predictions)
+├── feeds.py                   # schedule & results from OpenLigaDB
+├── jobs.py                    # background job (bot predictions, result sync)
 ├── routes/
 │   ├── public.py            # player-facing routes (predict, jokers, standings, …)
 │   └── admin.py              # admin routes (players, fixtures, catalogs, adjustments)
 ├── templates/              # all HTML pages
 ├── static/style.css        # ORAKEL theme (dark, green/gold)
-├── tests/                    # pytest suite (scoring, auth, routes, tournaments, import)
+├── tests/                    # pytest suite (scoring, auth, routes, tournaments, import, solo, feeds)
 ├── import_helper.py          # fixture import: World Cup/Euro/Champions League/Europa League/…
 ├── requirements.txt
 ├── Dockerfile

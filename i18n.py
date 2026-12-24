@@ -223,8 +223,8 @@ TR_EN = {
         "Pick a match – your points from that match are doubled. Great when you're sure about a match.",
     "Holst du an einem Spieltag 0 Punkte, bekommst du trotzdem 3 Punkte geschenkt. Ein Sicherheitsnetz für schlechte Tage.":
         "If you score 0 points on a matchday, you still get 3 points. A safety net for bad days.",
-    "Verdreifacht alle deine Punkte eines kompletten Spieltags. Gedacht zum Aufholen, wenn du hinten liegst.":
-        "Triples all your points for a whole matchday. Made for catching up when you're behind.",
+    "Verdreifacht alle deine Punkte eines kompletten Spieltags. Zum Aufholen: Zünden kann ihn nur, wer gerade in der unteren Tabellenhälfte steht.":
+        "Triples all your points for a whole matchday. For catching up: only players currently in the bottom half of the table can use it.",
     "Alles auf einen Tag: Triffst du beim gewählten Spiel die Tendenz (Sieg/Unentschieden/Niederlage), zählt dein Tagesertrag dreifach – sonst gibt es an dem Tag 0 Punkte. Hohes Risiko, hohe Belohnung.":
         "All on one day: if you get the tendency right (win/draw/loss) in the chosen match, your day's haul counts triple – otherwise 0 points that day. High risk, high reward.",
     "Halbiere die Punkte eines Mitspielers an einem Spieltag deiner Wahl. Du wählst Ziel und Spieltag aus.":
@@ -430,4 +430,92 @@ TR_EN = {
     "Duelle {w}-{d}-{l} (aus Sicht {home})": "head-to-head {w}-{d}-{l} (from {home}'s side)",
     "Grobe Einschätzung aus bisherigen Ergebnissen dieses Turniers – keine Erfolgsgarantie.":
         "A rough estimate from this tournament's results so far – no guarantee of anything.",
+
+    # --- Solo-Paket (1.4.0) ---
+    "Alle Listen sind erweiterbar – einfach neue Einträge anlegen.":
+        "Every list can be extended – just add new entries.",
+    "Solo & Computer-Gegner":
+        "Solo & computer opponents",
+    "Allein spielen? Trag dich selbst als Mitspieler:in ein und hol dir Computer-Gegner dazu. Sie tippen kurz vor Anpfiff automatisch und stehen ganz normal in der Tabelle.":
+        "Playing alone? Add yourself as a player and bring in computer opponents. They predict automatically shortly before kick-off and show up in the standings like everyone else.",
+    "Du spielst in diesem Turnier mit":
+        "You play in this tournament",
+    "Nicht mehr mitspielen":
+        "Stop playing",
+    "Selbst mitspielen":
+        "Play myself",
+    "Du tippst dann mit deinem Admin-Konto und stehst in der Tabelle.":
+        "You then predict with your admin account and appear in the standings.",
+    "Bots spielen keine Joker und keine Risiko-Tipps. Ihre Tipps siehst du nach dem Anpfiff im ℹ️ beim Spiel.":
+        "Bots play no jokers and no risk predictions. You can see their predictions after kick-off via the ℹ️ next to the match.",
+    "Computer-Gegner speichern":
+        "Save computer opponents",
+    "Computer-Gegner":
+        "Computer opponents",
+    "Computer-Gegner gespeichert.":
+        "Computer opponents saved.",
+    "Du spielst jetzt in '{c}' selbst mit.":
+        "You now play in '{c}' yourself.",
+    "Du spielst in '{c}' nicht mehr mit. Deine Tipps bleiben gespeichert.":
+        "You no longer play in '{c}'. Your predictions are kept.",
+    "Tippt nach der Form der letzten Spiele – wie der Tipp-Vorschlag beim Tippen.":
+        "Predicts from recent form – like the suggestion on the predict page.",
+    "Tippt immer 2:1 für die Heimmannschaft.":
+        "Always predicts 2:1 for the home team.",
+    "Tippt immer 1:1.":
+        "Always predicts 1:1.",
+    "Würfelt ein typisches Fußball-Ergebnis (häufige Ergebnisse kommen öfter).":
+        "Rolls a typical football score (common scores come up more often).",
+    "Spielplan & Ergebnisse automatisch":
+        "Automatic schedule & results",
+    "Holt den Spielplan und trägt Ergebnisse kurz nach Abpfiff selbst ein – Quelle ist OpenLigaDB (frei, ohne Anmeldung). Gewertet wird das Ergebnis nach Verlängerung, ohne Elfmeterschießen. Von Hand eingetragene Ergebnisse werden nie überschrieben.":
+        "Fetches the schedule and enters results shortly after the final whistle – source is OpenLigaDB (free, no sign-up). The score after extra time counts, without penalties. Results you entered by hand are never overwritten.",
+    "Wettbewerb":
+        "Competition",
+    "— auswählen —":
+        "— choose —",
+    "oder OpenLigaDB-Kürzel":
+        "or OpenLigaDB shortcut",
+    "z.B. bl1":
+        "e.g. bl1",
+    "Saison (Startjahr)":
+        "Season (start year)",
+    "Ergebnisse und Verschiebungen automatisch nachtragen (alle paar Minuten)":
+        "Update results and rescheduled kick-offs automatically (every few minutes)",
+    "Speichern & jetzt abgleichen":
+        "Save & sync now",
+    "automatisch":
+        "automatic",
+    "Letzter Abgleich":
+        "Last sync",
+    "Jetzt abgleichen":
+        "Sync now",
+    "Automatik ausschalten? Bereits geholte Spiele bleiben.":
+        "Turn off automatic sync? Matches already fetched stay.",
+    "Automatik aus":
+        "Turn off",
+    "Automatik ausgeschaltet. Bereits geholte Spiele bleiben.":
+        "Automatic sync turned off. Matches already fetched stay.",
+    "Bitte einen Wettbewerb auswählen.":
+        "Please choose a competition.",
+    "Saison bitte als Startjahr angeben, z. B. 2026 für 2026/27.":
+        "Please enter the season as its start year, e.g. 2026 for 2026/27.",
+    "Abgleich mit OpenLigaDB: {status}":
+        "Synced with OpenLigaDB: {status}",
+    "Abgleich fehlgeschlagen.":
+        "Sync failed.",
+    "Bitte ein Spiel auswählen.":
+        "Please choose a match.",
+    "Dieses Spiel hat schon begonnen – Joker nur vor Anpfiff.":
+        "This match has already started – jokers only before kick-off.",
+    "Dieser Spieltag hat schon begonnen – Joker nur für kommende Spieltage.":
+        "This matchday has already started – jokers only for upcoming matchdays.",
+    "Bitte ein Ziel aus diesem Turnier auswählen.":
+        "Please choose a target from this tournament.",
+    "Der Comeback-Joker ist nur für die untere Tabellenhälfte.":
+        "The comeback joker is only for the bottom half of the table.",
+    "Alle Spieltage anzeigen ({n} weitere)":
+        "Show all matchdays ({n} more)",
+    "Nur aktuelle Spieltage anzeigen":
+        "Show current matchdays only",
 }

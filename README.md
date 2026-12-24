@@ -11,7 +11,7 @@
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-%E2%9C%93-success)
 ![UI](https://img.shields.io/badge/UI-EN%20%2F%20DE-informational)
-[![Version](https://img.shields.io/badge/version-1.3.3-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-informational)](CHANGELOG.md)
 
 **🇩🇪 Deutsch** · [🇬🇧 English](README.en.md)
 
@@ -25,6 +25,8 @@ Mit **Jokern, geheimen Missionen, Challenges, Sonderwertungen und Chaos-Events**
 
 - ⚽ **Tippen** mit Sperre zum Anpfiff, Risiko-Tipp pro Spieltag (×2 / −4)
 - 📊 **Info-Panel pro Spiel**: bisherige Form beider Teams, Kopf-an-Kopf-Bilanz und wie die Gruppe tippt – alles aus Turnier-eigenen Daten, keine externe API nötig
+- 🎮 **Solo-Modus**: allein gegen **Computer-Gegner** spielen (Form-Orakel, Heimvorteil, Remis-König, Zufall) – die Spielleitung tippt auf Wunsch selbst mit
+- ⚡ **Spielplan & Ergebnisse automatisch** von [OpenLigaDB](https://www.openligadb.de) (Bundesliga, 2./3. Liga, DFB-Pokal, Champions League u. v. m.) – Ergebnisse kurz nach Abpfiff, ohne Abtippen
 - 🏟️ **Mehrere Turniere/Ligen parallel** möglich (z. B. Bundesliga + Pokal gleichzeitig) – bei nur einem Turnier bleibt alles wie gewohnt einfach, ohne Umschalter
 - 🏆 **Live-Tabelle** mit deterministischer Wertung (Tendenz/Differenz/Exakt, K.-o.- und Außenseiter-Bonus) – funktioniert für Liga, Pokal, Gruppenphase+K.o. oder Schweizer Modus gleichermaßen
 - 🃏 **Joker** mit automatischen Effekten (Verdoppeln, Sabotage, Schutzschild, Tausch, …) – frei erweiterbar
@@ -132,13 +134,35 @@ DNS-A-Record der Subdomain auf deine IP zeigen lassen (bei dynamischer Heim-IP p
 | Schritt | Wo | Was |
 |--------|-----|-----|
 | **Spieler anlegen** | Admin → Spieler | Name + Passwort für jede:n |
-| **Spielplan einlesen** | Admin → Spiele | Spiele einzeln anlegen **oder** als JSON importieren |
+| **Spielplan einlesen** | Admin → Spiele | Wettbewerb wählen und automatisch holen, einzeln anlegen **oder** als JSON importieren |
 | **Geheime Missionen verteilen** | Admin → Missionen zuweisen | Jede:r kriegt eine – sieht nur die eigene |
 | **Getippt wird** | von den Spieler:innen unter „Tippen" | Sperrt automatisch zum Anpfiff |
-| **Ergebnisse eintragen** | Admin → Spiele | Tor:Tor, ggf. „Überraschung"/„KO" anhaken |
+| **Ergebnisse eintragen** | Admin → Spiele | Automatisch (OpenLigaDB) oder von Hand: Tor:Tor, ggf. „Überraschung"/„KO" anhaken |
 | **Joker** | Spieler unter „Joker", Admin sieht „Gespielte Joker" | Auto-Effekte rechnen sich selbst |
 | **Sonderfälle** | Admin → Anpassungen | Manueller Bonus/Malus mit Begründung |
 | **Challenge-/Award-Gewinner** | Admin → Katalog | Gewinner:in auswählen, Punkte fließen automatisch |
+
+### Solo-Modus & Computer-Gegner
+Unter **Admin → Solo & Computer-Gegner**:
+
+- **Selbst mitspielen**: Du tippst mit deinem Admin-Konto und stehst in der Tabelle.
+- **Computer-Gegner** dazuschalten. Sie tippen 2 Stunden vor Anpfiff automatisch, stehen ganz normal in der Tabelle und zeigen ihre Tipps nach dem Anpfiff im ℹ️ beim Spiel:
+
+| Bot | Strategie |
+|---|---|
+| 🤖 Form-Orakel | Form der letzten Spiele (wie der Tipp-Vorschlag) |
+| 🤖 Heimvorteil | immer 2:1 |
+| 🤖 Remis-König | immer 1:1 |
+| 🤖 Zufall | typisches Fußball-Ergebnis, nach Häufigkeit gewürfelt |
+
+Bots spielen keine Joker und keine Risiko-Tipps, können sich nicht einloggen und zählen nicht zur „Tipp der Gruppe"-Verteilung.
+
+### Spielplan & Ergebnisse automatisch (OpenLigaDB)
+Unter **Admin → Spiele → Spielplan & Ergebnisse automatisch** einen Wettbewerb wählen (oder ein beliebiges
+[OpenLigaDB-Kürzel](https://api.openligadb.de/getavailableleagues) eintragen) – die App holt den Spielplan und trägt
+danach alle paar Minuten Ergebnisse und Verschiebungen nach. Gewertet wird das Ergebnis nach Verlängerung, ohne
+Elfmeterschießen. Von Hand eingetragene Ergebnisse werden nie überschrieben; weicht die Quelle ab, steht das im Status.
+Dafür braucht der Container ausgehenden Zugriff auf `api.openligadb.de`.
 
 ### Spielplan-Import (JSON)
 Unter *Admin → Spiele* eine Liste einfügen:
@@ -232,7 +256,7 @@ docker compose up -d --build
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 pip install pytest
-python3 -m pytest tests/      # 79 Tests: Wertung, Login/Bruteforce/Open-Redirect, Routen, Turniere, Import, Statistik
+python3 -m pytest tests/      # 111 Tests: Wertung, Login, Routen, Turniere, Import, Statistik, Bots, OpenLigaDB, Joker-Regeln
 ```
 
 ---
@@ -252,12 +276,15 @@ orakel-fc/
 ├── i18n_helpers.py            # Sprachauswahl-Logik (nutzt i18n.py)
 ├── i18n.py                    # Übersetzungstabelle (Deutsch → Englisch)
 ├── catalog_config.py          # Gemeinsame Konfiguration für Joker-Effekte & Admin-Kataloge
+├── bots.py                    # Computer-Gegner (Strategien, automatische Tipps)
+├── feeds.py                   # Spielplan & Ergebnisse von OpenLigaDB
+├── jobs.py                    # Hintergrund-Job (Bot-Tipps, Ergebnis-Abgleich)
 ├── routes/
 │   ├── public.py            # Routen für Spieler:innen (Tippen, Joker, Tabelle, …)
 │   └── admin.py              # Admin-Routen (Spieler, Spielplan, Kataloge, Anpassungen)
 ├── templates/              # alle HTML-Seiten
 ├── static/style.css        # ORAKEL-Design (dunkel, grün/gold)
-├── tests/                    # pytest-Suite (Wertung, Auth, Routen, Turniere, Import)
+├── tests/                    # pytest-Suite (Wertung, Auth, Routen, Turniere, Import, Solo, Feeds)
 ├── import_helper.py          # Spielplan-Import: WM/EM/Champions League/Europa League/…
 ├── requirements.txt
 ├── Dockerfile

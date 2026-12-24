@@ -19,7 +19,7 @@ from werkzeug.security import generate_password_hash
 
 from extensions import db, csrf
 from models import (Award, Challenge, ChaosEvent, Competition, JokerType,
-                     Membership, Mission, Player)
+                     Membership, Mission, Player, to_local)
 from auth import current_player
 from competitions import FORMAT_PRESETS, current_competition, my_competitions, slugify
 from security import apply_security_headers
@@ -51,6 +51,8 @@ LEAGUE_NAME = os.environ.get("LEAGUE_NAME", "ORAKEL FC")
 
 db.init_app(app)
 csrf.init_app(app)
+# Zeitstempel (in UTC gespeichert) in Ortszeit anzeigen: {{ x|local }}
+app.jinja_env.filters["local"] = to_local
 
 app.register_blueprint(public)
 app.register_blueprint(admin_bp)
@@ -136,8 +138,33 @@ def _migrate_to_competitions():
     return default
 
 
+# Spalten, die nach dem ersten Release dazugekommen sind. db.create_all()
+# legt nur fehlende Tabellen an, keine Spalten in bestehenden - deshalb hier
+# idempotent per ALTER TABLE nachziehen (Tabelle, Spalte, SQL-Typ inkl. Default).
+_ADDED_COLUMNS = [
+    ("player", "is_bot", "BOOLEAN DEFAULT 0"),
+    ("player", "bot_strategy", "VARCHAR(20)"),
+    ("match", "ext_id", "VARCHAR(40)"),
+    ("competition", "feed_league", "VARCHAR(40)"),
+    ("competition", "feed_season", "VARCHAR(10)"),
+    ("competition", "feed_auto", "BOOLEAN DEFAULT 0"),
+    ("competition", "feed_synced_at", "DATETIME"),
+    ("competition", "feed_status", "VARCHAR(300)"),
+]
+
+
+def _migrate_added_columns():
+    with db.engine.connect() as conn:
+        for table, col, sqltype in _ADDED_COLUMNS:
+            cols = [row[1] for row in conn.execute(text('PRAGMA table_info("%s")' % table))]
+            if col not in cols:
+                conn.execute(text('ALTER TABLE "%s" ADD COLUMN %s %s' % (table, col, sqltype)))
+        conn.commit()
+
+
 def seed():
     db.create_all()
+    _migrate_added_columns()
     default_competition = _migrate_to_competitions()
     cid = default_competition.id
     if not Player.query.filter_by(is_admin=True).first():
@@ -217,6 +244,12 @@ def seed():
 
 with app.app_context():
     seed()
+
+# Bot-Tipps + automatische Ergebnisse im Hintergrund (siehe jobs.py).
+# ORAKEL_JOBS=0 schaltet das ab (Tests, oder wer es nicht will).
+if os.environ.get("ORAKEL_JOBS", "1") == "1":
+    import jobs
+    jobs.start(app)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8090)), debug=False)

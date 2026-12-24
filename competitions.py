@@ -59,6 +59,16 @@ def my_competitions(player):
     return [c for c in active_competitions() if c.id in ids]
 
 
+def self_membership(player, competition):
+    """Eigene Mitgliedschaft (spielt mit) im Turnier, oder None. Fuer Admins
+    relevant: Sie sehen jedes Turnier, spielen aber nur mit, wenn sie sich
+    unter Admin -> "Selbst mitspielen" eintragen."""
+    if not player or not competition:
+        return None
+    return Membership.query.filter_by(player_id=player.id, competition_id=competition.id,
+                                      plays=True).first()
+
+
 def current_competition():
     """Aktuell aktives Turnier fuer den eingeloggten Spieler, oder None.
 
