@@ -47,7 +47,10 @@ def compute_standings(competition):
     match_ids = list(matches.keys())
     tips = {(t.player_id, t.match_id): t
             for t in (Tip.query.filter(Tip.match_id.in_(match_ids)).all() if match_ids else [])}
-    plays = JokerPlay.query.filter_by(competition_id=cid).all()
+    # "Nur Tippspiel" blendet Joker, Missionen und Challenges aus. Dann zaehlen sie
+    # auch nicht, sonst waere das Total fuer niemanden nachvollziehbar.
+    simple = competition.simple_mode
+    plays = [] if simple else JokerPlay.query.filter_by(competition_id=cid).all()
 
     double_at, allin_at, triple_at = {}, {}, set()
     swap_for, sabotaged, shielded, lucky_at = set(), set(), set(), set()
@@ -85,11 +88,10 @@ def compute_standings(competition):
         final_day = {}
         for md, dpts in per_day.items():
             day = dpts
-            mid = allin_at.get((p.id, md))
-            if mid:
-                m = matches.get(mid)
-                t = tips.get((p.id, mid))
-                ok = bool(m and t and sign(t.home - t.away) == sign(m.home_goals - m.away_goals))
+            m = matches.get(allin_at.get((p.id, md)))
+            if m and m.has_result:  # bis dahin zaehlt der Tag wie ohne All-In
+                t = tips.get((p.id, m.id))
+                ok = bool(t) and sign(t.home - t.away) == sign(m.home_goals - m.away_goals)
                 day = day * 3 if ok else 0
             if (p.id, md) in triple_at:
                 day *= 3
@@ -110,14 +112,14 @@ def compute_standings(competition):
         if vals:
             fd[worst_md] = round(sum(vals) / len(vals))
 
-    miss = {}
-    for a in MissionAssignment.query.filter_by(competition_id=cid, completed=True).all():
-        m = db.session.get(Mission, a.mission_id)
-        if m:
-            miss[a.player_id] = miss.get(a.player_id, 0) + m.points
-    chal = {}
-    for c in Challenge.query.filter_by(competition_id=cid).filter(Challenge.winner_player_id.isnot(None)).all():
-        chal[c.winner_player_id] = chal.get(c.winner_player_id, 0) + c.points
+    miss, chal = {}, {}
+    if not simple:
+        for a in MissionAssignment.query.filter_by(competition_id=cid, completed=True).all():
+            m = db.session.get(Mission, a.mission_id)
+            if m:
+                miss[a.player_id] = miss.get(a.player_id, 0) + m.points
+        for c in Challenge.query.filter_by(competition_id=cid).filter(Challenge.winner_player_id.isnot(None)).all():
+            chal[c.winner_player_id] = chal.get(c.winner_player_id, 0) + c.points
     adj = {}
     for a in Adjustment.query.filter_by(competition_id=cid).all():
         adj[a.player_id] = adj.get(a.player_id, 0) + a.points
@@ -131,6 +133,7 @@ def compute_standings(competition):
         r["adjust"] = adj.get(pid, 0)
         r["total"] = engine + r["missions"] + r["challenges"] + r["adjust"]
     rows.sort(key=lambda r: r["total"], reverse=True)
-    for i, r in enumerate(rows, 1):
-        r["rank"] = i
+    for i, r in enumerate(rows):
+        tied = i and rows[i - 1]["total"] == r["total"]
+        r["rank"] = rows[i - 1]["rank"] if tied else i + 1
     return rows
