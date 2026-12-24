@@ -125,7 +125,7 @@ def place_bot_tips(now=None):
     Anzahl neu abgegebener Tipps."""
     now = now or now_local()
     bots = Player.query.filter_by(is_bot=True).all()
-    added = 0
+    new_tips = []
     for bot in bots:
         comp_ids = [m.competition_id for m in
                     Membership.query.filter_by(player_id=bot.id, plays=True).all()]
@@ -141,17 +141,19 @@ def place_bot_tips(now=None):
             if m.id in tipped:
                 continue
             home, away = bot_tip(bot, m)
-            db.session.add(Tip(player_id=bot.id, match_id=m.id, home=home, away=away))
-            added += 1
-    if added:
+            new_tips.append(Tip(player_id=bot.id, match_id=m.id, home=home, away=away))
+    if new_tips:
+        # Erst hier in die Session: sonst schreibt schon die naechste Abfrage oben
+        # (Autoflush), und der IntegrityError kaeme ausserhalb des try.
         try:
+            db.session.add_all(new_tips)
             db.session.commit()
         except IntegrityError:
             # Paralleler Lauf (Hintergrund-Job + Seitenaufruf) war schneller -
             # dessen Tipps gelten, nichts verloren.
             db.session.rollback()
             return 0
-    return added
+    return len(new_tips)
 
 
 def bot_tips_for_match(match):

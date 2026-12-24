@@ -5,8 +5,10 @@ und der Hintergrund-Job (jobs.py).
 """
 from datetime import timedelta
 
+from sqlalchemy import text
 from werkzeug.security import generate_password_hash
 
+import bots
 from extensions import db
 from models import Match, Membership, Player, Tip, now_local
 from bots import (BOT_LEAD, BOTS, active_bot_strategies, bot_tip, bot_tips_for_match,
@@ -106,6 +108,23 @@ def test_bots_tippen_nur_kurz_vor_anpfiff(app, competition):
     assert later.id not in tipped and past.id not in tipped
 
 
+def test_zwei_laeufe_tippen_im_selben_moment(app, competition, monkeypatch):
+    """Hintergrund-Job und Startseite. Der langsamere brach mit einem Fehler ab."""
+    for strategy in ("home", "draw"):
+        set_bot_active(competition, strategy, True)
+    mkmatch(competition, minutes=30)
+    tip = bots.bot_tip
+
+    def other_run_was_faster(bot, match):
+        with db.engine.begin() as conn:
+            conn.execute(text("INSERT INTO tip (player_id, match_id, home, away) VALUES (:p, :m, 2, 1)"),
+                         {"p": bot.id, "m": match.id})
+        return tip(bot, match)
+    monkeypatch.setattr(bots, "bot_tip", other_run_was_faster)
+    assert place_bot_tips() == 0
+    assert Tip.query.count() == 2
+
+
 def test_abgemeldeter_bot_tippt_nicht(app, competition):
     set_bot_active(competition, "home", True)
     set_bot_active(competition, "home", False)
@@ -178,6 +197,42 @@ def test_job_durchlauf_gibt_bot_tipps_ab_und_laesst_turniere_ohne_quelle_in_ruhe
     mkmatch(competition, minutes=45)
     done = jobs.run_once()
     assert done["bot_tips"] == 1 and done["synced"] == []
+
+
+def test_job_fehler_in_einem_turnier_haelt_den_rest_nicht_auf(app, competition, second_competition, monkeypatch):
+    import feeds
+    import jobs
+    for c in (competition, second_competition):
+        c.feed_league, c.feed_auto = "bl1", True
+    db.session.commit()
+    set_bot_active(competition, "draw", True)
+    mkmatch(competition, minutes=45)
+
+    def sync(comp):
+        if comp.id == competition.id:
+            raise ValueError("unerwartete Antwort")
+    monkeypatch.setattr(feeds, "sync_competition", sync)
+    done = jobs.run_once()
+    assert done["bot_tips"] == 1 and [name for name, _ in done["synced"]] == [second_competition.name]
+
+
+def test_form_bot_tippt_erst_nach_dem_abgleich(app, competition, monkeypatch):
+    """Sonst kennt er die Ergebnisse nicht, die derselbe Lauf gerade holt."""
+    import feeds
+    import jobs
+    competition.feed_league, competition.feed_auto = "bl1", True
+    db.session.commit()
+    set_bot_active(competition, "form", True)
+    target = mkmatch(competition, home="Stark", away="Schwach", minutes=60)
+
+    def sync(comp):
+        for i in range(3):
+            mkmatch(comp, home="Stark", away="X%d" % i, minutes=-1440 * (i + 1), score=(3, 0))
+            mkmatch(comp, home="Y%d" % i, away="Schwach", minutes=-1440 * (i + 1), score=(2, 0))
+    monkeypatch.setattr(feeds, "sync_competition", sync)
+    jobs.run_once()
+    tip = Tip.query.filter_by(match_id=target.id).one()
+    assert (tip.home, tip.away) == (2, 0)
 
 
 # --- Tippen-Seite bei einer ganzen Saison ------------------------------------

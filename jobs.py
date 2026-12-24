@@ -28,17 +28,22 @@ def run_once(now=None):
     """Ein Durchlauf (auch direkt aus Tests aufrufbar)."""
     from bots import place_bot_tips
     from competitions import active_competitions
+    from extensions import db
     from feeds import sync_competition, sync_due
 
-    done = {"bot_tips": place_bot_tips(now), "synced": []}
+    synced = []
     for comp in active_competitions():
-        if sync_due(comp, now):
-            stats = sync_competition(comp)
-            done["synced"].append((comp.name, comp.feed_status))
-            if stats and (stats["results"] or stats["added"]):
-                # Neue Ergebnisse koennen den Form-Bot beeinflussen - gleich nachziehen.
-                done["bot_tips"] += place_bot_tips(now)
-    return done
+        if not sync_due(comp, now):
+            continue
+        try:
+            sync_competition(comp)
+            synced.append((comp.name, comp.feed_status))
+        except Exception:
+            # Ein Turnier mit Problemen soll die anderen und die Bots nicht aufhalten.
+            db.session.rollback()
+            log.exception("Abgleich fehlgeschlagen (Turnier %s)", comp.id)
+    # Erst jetzt, damit das Form-Orakel die neuesten Ergebnisse kennt.
+    return {"bot_tips": place_bot_tips(now), "synced": synced}
 
 
 def _loop(app):
