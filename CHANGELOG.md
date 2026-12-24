@@ -75,7 +75,8 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 - Dependabot meldet einmal im Monat neue Versionen von Python-Paketen, GitHub Actions und
   dem Docker-Basis-Image.
 - CI: `actions/checkout` v4 → v7 und `actions/setup-python` v5 → v7. Beide laufen auf
-  Node.js 24; GitHub hatte vor dem auslaufenden Node.js 20 gewarnt.
+  Node.js 24; GitHub hatte vor dem auslaufenden Node.js 20 gewarnt. Die Tests laufen
+  zusätzlich mit Python 3.13 und 3.14, der Workflow hat nur noch Leserechte.
 
 ## [1.3.3] – 2026-11-05
 
