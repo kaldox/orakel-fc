@@ -125,8 +125,10 @@ def tips():
     # naechsten Spieltage zeigen, der Rest auf Klick. Sortiert nach dem
     # naechsten Anpfiff, damit sich verlegte Spiele nicht vordraengen.
     coming = list(dict.fromkeys(m.matchday for m in all_matches if not m.locked))[:TIPS_OPEN_DAYS]
-    played = [md for md, ms in groups.items() if md not in coming and any(m.locked for m in ms)]
-    keep = coming + played[-1:]
+    played = [m.matchday for m in all_matches if m.locked and m.matchday not in coming]
+    # Nach einem Nachholspiel sind das zwei: dessen Spieltag und der letzte regulaere.
+    regular = [md for md in groups if md in played]
+    keep = coming + played[-1:] + regular[-1:]
     hidden = [md for md in groups if md not in keep] if request.args.get("alle") != "1" else []
     for md in hidden:
         del groups[md]

@@ -220,3 +220,25 @@ def test_tipp_sperre_greift_zum_anpfiff_in_ortszeit(app, competition):
 def test_mit_ergebnis_ist_ein_spiel_gesperrt(app, competition):
     """Ergebnis schon eingetragen, Anpfiff steht (falsch) noch in der Zukunft."""
     assert mkmatch(competition, "1", 600, score=(2, 1)).locked
+
+
+def test_ein_risiko_tipp_auch_bei_gleichzeitigen_anfragen(app, competition, monkeypatch):
+    anna = mkplayer("Anna", competition)
+    matches = [mkmatch(competition, "1", 600 + i).id for i in range(3)]
+    db.session.add_all([Tip(player_id=anna.id, match_id=mid, home=1, away=0) for mid in matches])
+    db.session.commit()
+    clients = [login(app.test_client(), "Anna") for _ in matches]
+    commit = db.session.commit
+
+    def slow_commit():           # haelt die Luecke zwischen Pruefen und Speichern offen
+        time.sleep(0.2)
+        commit()
+    monkeypatch.setattr(db.session, "commit", slow_commit)
+    threads = [threading.Thread(target=c.post, args=("/tips",),
+                                kwargs={"data": {"match_id": mid, "home": 1, "away": 0, "risk": "on"}})
+               for c, mid in zip(clients, matches)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert Tip.query.filter_by(is_risk=True).count() == 1

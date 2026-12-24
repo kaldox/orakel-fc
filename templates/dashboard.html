@@ -19,11 +19,13 @@
 </div>
 {% endif %}
 
+{% set show_adjust = not simple_mode or rows|selectattr("adjust")|list %}
 <div class="card" style="padding:6px">
   <table>
     <thead><tr>
       <th>#</th><th>{{ t("Orakel") }}</th><th class="r">{{ t("Tipps") }}</th>
-      {% if not simple_mode %}<th class="r">{{ t("Joker") }}</th><th class="r">{{ t("Miss.") }}</th><th class="r">{{ t("Chall.") }}</th><th class="r">{{ t("Anp.") }}</th>{% endif %}
+      {% if not simple_mode %}<th class="r">{{ t("Joker") }}</th><th class="r">{{ t("Miss.") }}</th><th class="r">{{ t("Chall.") }}</th>{% endif %}
+      {% if show_adjust %}<th class="r">{{ t("Anp.") }}</th>{% endif %}
       <th class="r">{{ t("Total") }}</th>
     </tr></thead>
     <tbody>
@@ -36,6 +38,8 @@
         <td class="r mono {% if r.joker>0 %}delta-pos{% elif r.joker<0 %}delta-neg{% else %}delta-zero{% endif %}">{{ '%+d' % r.joker if r.joker else 0 }}</td>
         <td class="r mono">{{ r.missions }}</td>
         <td class="r mono">{{ r.challenges }}</td>
+        {% endif %}
+        {% if show_adjust %}
         <td class="r mono {% if r.adjust>0 %}delta-pos{% elif r.adjust<0 %}delta-neg{% else %}delta-zero{% endif %}">{{ '%+d' % r.adjust if r.adjust else 0 }}</td>
         {% endif %}
         <td class="r total">{{ r.total }}</td>

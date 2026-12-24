@@ -279,3 +279,13 @@ def test_speichern_bleibt_in_der_ansicht_aller_spieltage(app, admin_login, compe
     data = {"match_id": m.id, "home": 1, "away": 0}
     assert admin_login.post("/tips?alle=1", data=data).headers["Location"] == "/tips?alle=1#m%d" % m.id
     assert admin_login.post("/tips", data=data).headers["Location"] == "/tips#m%d" % m.id
+
+
+def test_laufendes_nachholspiel_ist_sichtbar(app, admin_login, competition):
+    """Sein Spieltag ist der zuletzt gespielte, der letzte regulaere bleibt daneben stehen."""
+    for md in range(1, 4):
+        mkmatch(competition, home="F%d" % md, md=str(md), minutes=-1440 * (10 - md), score=(1, 0))
+    mkmatch(competition, home="Nachholspiel", md="1", minutes=-30)
+    mkmatch(competition, home="O4", md="4", minutes=1440)
+    html = admin_login.get("/tips").get_data(as_text=True)
+    assert "Nachholspiel " in html and "F3 " in html and "F2 " not in html

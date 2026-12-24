@@ -89,7 +89,8 @@ Nach dem Update melden sich alle einmal neu an.
 - Mehrere gleichzeitige Klicks setzten einen Joker öfter ein als erlaubt.
 - Gleich viele Punkte ergeben denselben Rang. Vorher stand vorne, wer zuerst angelegt wurde.
 - „Nur Tippspiel“ blendete Joker, Missionen und Challenges aus, zählte sie aber weiter. In
-  diesem Modus kann sich die Tabelle durch das Update ändern.
+  diesem Modus kann sich die Tabelle durch das Update ändern. Punkte-Anpassungen zählen dort
+  weiter und haben jetzt eine eigene Spalte.
 - **Neustart trug alle ins erste Turnier ein:** Wer dort abgemeldet war oder nur in einem
   anderen Turnier spielt, stand nach jedem Start der App wieder in der Tabelle.
 - Der Haken „Spielt mit?“ beim Anlegen einer Person hatte keine Wirkung.

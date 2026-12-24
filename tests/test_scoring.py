@@ -7,6 +7,7 @@ Ueberraschungsbonus, Risiko-Verdopplung sowie den Verdoppler-Joker ab.
 Identische Szenarien wie der urspruengliche Skript-Test, jetzt als
 pytest-Faelle mit Fixtures statt eigener check()-Funktion.
 """
+import re
 from datetime import datetime, timedelta
 
 from werkzeug.security import generate_password_hash
@@ -176,3 +177,18 @@ def test_nur_tippspiel_zaehlt_tipps_und_anpassungen(app, competition):
     db.session.commit()
     row = row_for(compute_standings(competition), anna)
     assert (row["tips"], row["joker"], row["missions"], row["challenges"], row["total"]) == (8, 0, 0, 0, 6)
+
+
+def test_nur_tippspiel_zeigt_anpassungen_in_der_tabelle(app, admin_login, competition):
+    """Sonst steht neben 8 Tipp-Punkten ein Total von 6, ohne Erklaerung."""
+    anna = mkplayer("Anna", competition)
+    tip(anna, mkmatch(competition, "1", "A", "B", 2, 1), 2, 1)
+    competition.simple_mode = True
+    db.session.commit()
+    assert "Adj." not in admin_login.get("/").get_data(as_text=True)
+    db.session.add(Adjustment(competition_id=competition.id, player_id=anna.id, points=-2))
+    db.session.commit()
+    html = admin_login.get("/").get_data(as_text=True)
+    assert "Adj." in html and "Miss." not in html
+    row = html.split("<b>Anna</b>")[1].split("</tr>")[0]
+    assert re.findall(r">(-?\d+)<", row) == ["8", "-2", "6"]
