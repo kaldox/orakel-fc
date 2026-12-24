@@ -180,3 +180,13 @@ def test_platzhalter_erkennung():
 def test_current_season_format():
     season = ih._current_season()
     assert len(season) == 7 and season[4] == "-"
+
+
+def test_zielzeitzone_folgt_der_app(monkeypatch):
+    import importlib
+    monkeypatch.setenv("APP_TIMEZONE", "Europe/London")
+    try:
+        assert importlib.reload(ih).TARGET_TZ_NAME == "Europe/London"
+    finally:
+        monkeypatch.delenv("APP_TIMEZONE")
+        importlib.reload(ih)

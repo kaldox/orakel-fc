@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>Passwort ändern</h1>
-<p class="sub">Wähle ein neues Passwort für deinen Zugang (mindestens 6 Zeichen).</p>
+<h1>{{ t("Passwort ändern") }}</h1>
+<p class="sub">{{ t("Wähle ein neues Passwort für deinen Zugang (mindestens 6 Zeichen). Andere Geräte werden dabei abgemeldet.") }}</p>
 
 <div class="card" style="max-width:440px">
   <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field">
-      <label>Aktuelles Passwort</label>
+      <label>{{ t("Aktuelles Passwort") }}</label>
       <input type="password" name="current" autocomplete="current-password" required>
     </div>
     <div class="field">
-      <label>Neues Passwort</label>
+      <label>{{ t("Neues Passwort") }}</label>
       <input type="password" name="new" autocomplete="new-password" minlength="6" required>
     </div>
     <div class="field">
-      <label>Neues Passwort wiederholen</label>
+      <label>{{ t("Neues Passwort wiederholen") }}</label>
       <input type="password" name="confirm" autocomplete="new-password" minlength="6" required>
     </div>
-    <button class="btn" style="width:100%">Passwort speichern</button>
+    <button class="btn" style="width:100%">{{ t("Passwort speichern") }}</button>
   </form>
 </div>
 
-<p class="muted small" style="max-width:440px">Passwort vergessen? Melde dich bei der Spielleitung – sie kann dir ein neues setzen.</p>
+<p class="muted small" style="max-width:440px">{{ t("Passwort vergessen? Melde dich bei der Spielleitung – sie kann dir ein neues setzen.") }}</p>
 {% endblock %}

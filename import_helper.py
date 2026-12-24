@@ -5,8 +5,9 @@ ORAKEL FC - Spielplan-Import-Generator (generisch)
 ====================================================
 
 Laedt Spielplaene verschiedener Turniere von openfootball (GitHub, freie
-Daten, kein API-Key noetig), rechnet alle Anstosszeiten in Schweizer Zeit
-(Europe/Zurich) um und schreibt eine Datei im ORAKEL-FC-Importformat.
+Daten, kein API-Key noetig), rechnet alle Anstosszeiten in die Zeitzone der
+App um (APP_TIMEZONE, sonst Europe/Zurich) und schreibt eine Datei im
+ORAKEL-FC-Importformat.
 
 Den Inhalt der erzeugten Datei kopierst du anschliessend 1:1 in ORAKEL FC
 unter Admin -> Spiele & Ergebnisse -> "Spiele importieren (JSON)".
@@ -24,12 +25,13 @@ Keine externen Pakete noetig - nur Python-Standardbibliothek.
 """
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
-TARGET_TZ_NAME = "Europe/Zurich"
+TARGET_TZ_NAME = os.environ.get("APP_TIMEZONE") or "Europe/Zurich"
 
 # Als Wandzeit angenommene Sommer-Offsets (UTC+X), falls auf diesem System
 # keine Zeitzonendatenbank verfuegbar ist (z.B. sehr schlanke Container).

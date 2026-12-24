@@ -16,6 +16,14 @@ TR_EN = {
     "Logout": "Logout",
     "Mehr": "More",
     "Passwort ändern": "Change password",
+    "Wähle ein neues Passwort für deinen Zugang (mindestens 6 Zeichen). Andere Geräte werden dabei abgemeldet.":
+        "Choose a new password for your account (at least 6 characters). This signs you out on your other devices.",
+    "Aktuelles Passwort": "Current password",
+    "Neues Passwort": "New password",
+    "Neues Passwort wiederholen": "Repeat new password",
+    "Passwort speichern": "Save password",
+    "Passwort vergessen? Melde dich bei der Spielleitung – sie kann dir ein neues setzen.":
+        "Forgot your password? Ask the organiser, they can set a new one for you.",
 
     # --- Tutorial ---
     "So funktioniert's 👋": "How it works 👋",
@@ -353,6 +361,7 @@ TR_EN = {
     "Name existiert schon.": "Name already exists.",
     "Spieler:in angelegt.": "Player added.",
     "Ungültiger Anpfiff-Zeitpunkt.": "Invalid kickoff time.",
+    "Eingesetzt": "Played",
     "Spiel aktualisiert.": "Match updated.",
     "Spiel angelegt.": "Match added.",
     "{n} Spiele importiert.": "{n} matches imported.",

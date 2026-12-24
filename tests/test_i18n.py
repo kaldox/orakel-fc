@@ -44,3 +44,8 @@ def test_turnierformate_erscheinen_auf_englisch(admin_login):
     seite = admin_login.get("/admin/wettbewerbe").get_data(as_text=True)
     assert "League phase + knockout" in seite
     assert "Schweizer Modus" not in seite
+
+
+def test_passwort_seite_auf_englisch(admin_login):
+    seite = admin_login.get("/passwort").get_data(as_text=True)
+    assert "Current password" in seite and "Passwort" not in seite.split("<h1>")[1].split("</form>")[0]

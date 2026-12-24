@@ -39,9 +39,10 @@
         <select name="league">
           <option value="">{{ t("— auswählen —") }}</option>
           {% for key, label, _fmt in feed_presets %}<option value="{{ key }}" {% if comp.feed_league == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% if comp.feed_league and comp.feed_league not in preset_keys %}<option value="{{ comp.feed_league }}" selected>{{ comp.feed_league }}</option>{% endif %}
         </select></div>
       <div class="field" style="flex:0;min-width:150px"><label>{{ t("oder OpenLigaDB-Kürzel") }}</label>
-        <input name="league_custom" placeholder="{{ t('z.B. bl1') }}" value="{{ comp.feed_league if comp.feed_league and comp.feed_league not in preset_keys else '' }}"></div>
+        <input name="league_custom" placeholder="{{ t('z.B. bl1') }}" value=""></div>
       <div class="field" style="flex:0;min-width:110px"><label>{{ t("Saison (Startjahr)") }}</label>
         <input name="season" inputmode="numeric" value="{{ comp.feed_season or default_season }}"></div>
     </div>
