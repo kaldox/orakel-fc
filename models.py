@@ -232,8 +232,8 @@ _REFERENCES = [
 
 def remove_orphans():
     """Loescht, was auf geloeschte Personen, Spiele, Joker oder Missionen zeigt.
-    SQLite vergibt eine frei gewordene id neu: Das naechste Konto haette sonst die
-    Tipps und Punkte der geloeschten Person. Der Aufrufer macht den Commit."""
+    SQLite vergibt die hoechste id nach dem Loeschen wieder: Das naechste Konto haette
+    sonst die Tipps und Punkte der geloeschten Person. Der Aufrufer macht den Commit."""
     db.session.flush()
     for table, column, target in _REFERENCES:
         # IS NOT NULL: Ist die Zieltabelle leer, waere sonst auch NULL "nicht enthalten".

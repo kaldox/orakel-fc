@@ -201,6 +201,10 @@ button,a,.bnav{-webkit-tap-highlight-color:rgba(52,232,158,.18)}
   nav.menu a{min-height:40px;display:inline-flex;align-items:center}
   /* breite Tabellen (Tabelle, Spielplan) horizontal scrollbar statt gequetscht */
   .card table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  .card .points-tbl{display:table;white-space:normal}
+  /* Das Total bleibt am rechten Rand stehen, wenn die Tabelle breiter ist als das Handy */
+  .sum{position:sticky;right:0;background:var(--surface)}
+  .me-row .sum{background:linear-gradient(rgba(52,232,158,.06),rgba(52,232,158,.06)) var(--surface)}
   th,td{padding:11px 10px}
 }
 

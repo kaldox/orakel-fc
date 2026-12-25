@@ -76,7 +76,8 @@ def compute_standings(competition):
 
     rows, daydata = [], {}
     for p in players:
-        tips_total, per_day = 0, {}
+        # Wer an einem Spieltag nicht tippt, hat dort 0 Punkte: ein Fall fuer den Gluecksjoker
+        tips_total, per_day = 0, {m.matchday: 0 for m in finished if (p.id, m.matchday) in lucky_at}
         for m in finished:
             t = tips.get((p.id, m.id))
             if not t:

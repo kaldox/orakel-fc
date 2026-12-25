@@ -25,15 +25,18 @@ zugeordnet; das Datum ist jeweils das des letzten Commits der Version.
 
 **Vor dem Update** ein Backup ziehen und in der `.env` nachsehen, ob bei `SECRET_KEY` und
 `ADMIN_PASSWORD` eigene Werte stehen. Mit den Beispielwerten startet die App nicht mehr.
-Nach dem Update melden sich alle einmal neu an.
+Wer in der `docker-compose.yml` den Port auf `8090:8090` geändert hat, nimmt das mit
+`git checkout -- docker-compose.yml` zurück, sonst bricht `git pull` ab. An die Stelle tritt
+`ORAKEL_BIND=8090` in der `.env`. Nach dem Update melden sich alle einmal neu an.
 
 ### Sicherheit
-- **Gelöschte Konten wirkten nach:** SQLite vergibt die Nummer einer gelöschten Person neu.
-  Das nächste Konto erbte deren Tipps, Joker und Punkte, und deren alte Sitzung galt auch
-  für das neue Konto. Beim Löschen geht jetzt alles mit. Reste aus früheren Versionen räumt
+- **Gelöschte Konten wirkten nach:** Wurde das zuletzt angelegte Konto gelöscht, vergab SQLite
+  dessen Nummer neu. Das nächste Konto erbte die Tipps, Joker und Punkte, und die alte Sitzung
+  galt auch für das neue Konto. Beim Löschen geht jetzt alles mit. Reste aus früheren Versionen räumt
   der erste Start auf. Darunter können Sabotagen gelöschter Personen sein, dann ändert sich
   die Tabelle. Was ein neues Konto schon geerbt hat, bleibt.
 - Ein neues Passwort beendet alle anderen Sitzungen der Person.
+- Neue Konten brauchen ein Passwort mit mindestens 6 Zeichen. Beim Ändern galt das schon.
 - Wer aus dem einzigen aktiven Turnier entfernt wurde, konnte dort weiter tippen und Joker
   gegen andere einsetzen.
 - Kein Start mehr mit den Beispielwerten für `SECRET_KEY` und `ADMIN_PASSWORD` aus
@@ -65,7 +68,7 @@ Nach dem Update melden sich alle einmal neu an.
 - `ORAKEL_BIND` in der `.env` legt fest, wo der Container lauscht (Standard
   `127.0.0.1:8090`; z. B. `8096` zum Ausprobieren im Heimnetz).
 - „Gespielte Joker“ zeigt der Spielleitung, wann ein Joker eingesetzt wurde.
-- 102 neue Tests (181 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
+- 104 neue Tests (183 insgesamt): Bots, Solo, OpenLigaDB-Abgleich ohne Netzwerk,
   Joker-Regeln, Sitzungen, gelöschte Konten, Zeitzone, Navigation.
 
 ### Behoben
@@ -86,6 +89,8 @@ Nach dem Update melden sich alle einmal neu an.
   der Auswahlliste).
 - Comeback-Joker: Die Regel „nur untere Tabellenhälfte“ stand in der Beschreibung, wurde
   aber nicht geprüft. Jetzt durchgesetzt.
+- Glücksjoker: Wer an dem Spieltag gar nicht getippt hatte, bekam die 3 Punkte nicht. Die Tabelle
+  kann sich dadurch ändern.
 - Sabotage nur noch gegen Mitspielende desselben Turniers.
 - Mehrere gleichzeitige Klicks setzten einen Joker öfter ein als erlaubt.
 - Gleich viele Punkte ergeben denselben Rang. Vorher stand vorne, wer zuerst angelegt wurde.
@@ -93,10 +98,13 @@ Nach dem Update melden sich alle einmal neu an.
   diesem Modus kann sich die Tabelle durch das Update ändern. Punkte-Anpassungen zählen dort
   weiter und haben jetzt eine eigene Spalte.
 - **Neustart trug alle ins erste Turnier ein:** Wer dort abgemeldet war oder nur in einem
-  anderen Turnier spielt, stand nach jedem Start der App wieder in der Tabelle.
+  anderen Turnier spielt, stand nach jedem Start der App wieder in der Tabelle. Wer dort noch zu
+  Unrecht steht, lässt sich unter Admin → Spieler entfernen.
 - Der Haken „Spielt mit?“ beim Anlegen einer Person hatte keine Wirkung.
 - Ausgeschaltete Challenges standen weiter auf der Seite.
 - „Passwort ändern“ gab es nur auf Deutsch.
+- Auf dem Handy lag das Total der Tabelle außerhalb des Bildschirms, auf der Hilfeseite fehlten
+  die Punkte. Die Hilfe sagte außerdem, jeder Joker gehe nur einmal, den Verdoppler gibt es zweimal.
 - Ein Doppelklick auf „Anlegen“ endete mit „Internal Server Error“.
 - **Einführung beim ersten Login** öffnet sich wieder, und die mobile Leiste markiert den
   aktiven Tab. Die Vorlage verglich mit veralteten Routennamen, beides tat deshalb nichts.

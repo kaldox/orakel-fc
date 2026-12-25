@@ -93,7 +93,8 @@ def tips():
         m = db.session.get(Match, int(request.form["match_id"]))
         if not m or m.competition_id != comp.id:
             abort(404)
-        back = url_for("public.tips", alle=request.args.get("alle"), _anchor="m%d" % m.id)
+        # Meldungen stehen oben auf der Seite, zum Spiel springt sie deshalb nur, wenn alles klappt
+        back = url_for("public.tips", alle=request.args.get("alle"))
         if m.locked:
             flash(t("Anpfiff vorbei – dieser Tipp ist gesperrt."), "error")
             return redirect(back)
@@ -108,9 +109,9 @@ def tips():
         if risk and not saved.is_risk:
             flash(t("Tipp ohne Risiko gespeichert: Das Spiel mit deinem Risiko-Tipp an diesem Spieltag "
                     "hat schon begonnen."), "error")
-        else:
-            flash(t("Tipp gespeichert."), "ok")
-        return redirect(back)
+            return redirect(back)
+        flash(t("Tipp gespeichert."), "ok")
+        return redirect(back + "#m%d" % m.id)
 
     place_bot_tips()
     all_matches = Match.query.filter_by(competition_id=comp.id).order_by(Match.kickoff, Match.id).all()

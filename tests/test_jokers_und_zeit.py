@@ -193,6 +193,19 @@ def test_risiko_tipp_bleibt_nach_anpfiff_stehen(app, client, competition):
     assert (tips[sunday.id].home, tips[sunday.id].away, tips[sunday.id].is_risk) == (1, 0, False)
 
 
+def test_fehler_beim_tippen_bleibt_sichtbar(app, client, competition):
+    """Meldungen stehen oben auf der Seite. Nach einem Fehler darf sie nicht zum Spiel hinunterspringen."""
+    mkplayer("Anna", competition)
+    started, coming = mkmatch(competition, "1", -10), mkmatch(competition, "2", 600)
+    login(client, "Anna")
+
+    def target(match, home):
+        return client.post("/tips", data={"match_id": match.id, "home": home, "away": 0}).headers["Location"]
+
+    assert "#" not in target(started, 1) and "#" not in target(coming, "x")
+    assert target(coming, 1).endswith("#m%d" % coming.id)
+
+
 def test_risiko_tipp_vor_anpfiff_verschiebbar_und_je_spieltag_einer(app, client, competition, second_competition):
     anna = mkplayer("Anna", competition)
     first, second = mkmatch(competition, "1", 600), mkmatch(competition, "1", 700)

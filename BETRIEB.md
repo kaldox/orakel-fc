@@ -194,7 +194,9 @@ curl -sI https://orakel.example.com/login | head -1 # HTTP/1.1 200 OK
 > **Ab 1.4.0:** Steht in der `.env` noch der Beispielwert für `SECRET_KEY`, startet die App
 > nicht. Einen eigenen Wert erzeugt `openssl rand -hex 32`. Dasselbe gilt, solange ein Admin
 > das Beispielpasswort hat: `ADMIN_PASSWORD` ändern, beim nächsten Start gilt das neue.
-> Nach dem Update melden sich alle einmal neu an.
+> Bricht `git pull` wegen der `docker-compose.yml` ab, weil dort der Port geändert ist:
+> `git checkout -- docker-compose.yml`, dann noch einmal `git pull`. Den Port legt jetzt
+> `ORAKEL_BIND` in der `.env` fest. Nach dem Update melden sich alle einmal neu an.
 
 > **Mehrere Turniere (ab 1.2.0):** Der Umstieg auf das neue
 > Competition-Modell läuft beim ersten Start nach dem Update automatisch mit

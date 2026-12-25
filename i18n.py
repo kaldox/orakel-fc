@@ -35,8 +35,8 @@ TR_EN = {
     "Je genauer dein Tipp, desto mehr Punkte. Das exakte Ergebnis bringt am meisten.":
         "The closer your prediction, the more points. The exact score scores the most.",
     "Joker einsetzen": "Use jokers",
-    "Joker bringen Extra-Vorteile – jeder nur einmal. Das ℹ️ neben jedem Joker erklärt, was er macht.":
-        "Jokers give extra perks – each only once. The ℹ️ next to each joker explains what it does.",
+    "Joker bringen Extra-Vorteile. Das ℹ️ neben jedem Joker erklärt, was er macht.":
+        "Jokers give extra perks. The ℹ️ next to each joker explains what it does.",
     "Rangliste": "Standings",
     "Unter „Tabelle“ siehst du jederzeit deinen aktuellen Platz.":
         "Under “Standings” you can see your current rank any time.",
@@ -134,8 +134,8 @@ TR_EN = {
     "Tipp abgeben": "Place a prediction",
     "Trag dein Ergebnis vor dem Anpfiff ein. Bis zum Anpfiff kannst du es beliebig ändern.":
         "Enter your score before kickoff. You can change it freely until then.",
-    "Bringen besondere Vorteile – jeder Joker kann nur einmal eingesetzt werden.":
-        "Give special perks – each joker can only be used once.",
+    "Bringen besondere Vorteile. Wie oft du sie noch einsetzen kannst, steht bei jedem Joker.":
+        "Give special perks. Each joker shows how often you can still use it.",
     "Zeigt jederzeit den aktuellen Stand aller Spieler.": "Shows the current standing of all players at any time.",
     "Spieltage": "Matchdays",
     "Die Punkte werden nach jedem Spieltag aktualisiert.": "Points are updated after every matchday.",
@@ -235,8 +235,8 @@ TR_EN = {
         "Triples all your points for a whole matchday. For catching up: only players currently in the bottom half of the table can use it.",
     "Alles auf einen Tag: Triffst du beim gewählten Spiel die Tendenz (Sieg/Unentschieden/Niederlage), zählt dein Tagesertrag dreifach – sonst gibt es an dem Tag 0 Punkte. Hohes Risiko, hohe Belohnung.":
         "All on one day: if you get the tendency right (win/draw/loss) in the chosen match, your day's haul counts triple – otherwise 0 points that day. High risk, high reward.",
-    "Halbiere die Punkte eines Mitspielers an einem Spieltag deiner Wahl. Du wählst Ziel und Spieltag aus.":
-        "Halve another player's points on a matchday of your choice. You pick the target and the matchday.",
+    "Halbiere die Punkte eines Mitspielers an einem Spieltag deiner Wahl. Du wählst Ziel und Spieltag aus. Mehrere Sabotagen gegen dieselbe Person halbieren den Tag nur einmal.":
+        "Halve another player's points on a matchday of your choice. You pick the target and the matchday. Several sabotages against the same person halve the day only once.",
     "Schützt dich an einem Spieltag vor einer Sabotage. Greift dich jemand an, passiert nichts.":
         "Protects you from a sabotage on a matchday. If someone attacks you, nothing happens.",
     "Dein schlechtester Spieltag wird automatisch durch deinen Durchschnitt ersetzt. Beispiel: Statt 2 Punkten an deinem schwächsten Tag zählen deine durchschnittlichen 9.":
