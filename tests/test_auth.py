@@ -28,6 +28,7 @@ def _get_csrf(client, path):
     ("http://evil.example", None),
     ("//evil.example/phish", None),
     ("javascript:alert(1)", None),
+    ("/tips\r\nX-Test: 1", None),
 ])
 def test_safe_next_target(value, expected):
     assert _safe_next_target(value) == expected
@@ -78,6 +79,16 @@ def test_login_required_redirects_to_login(client):
     r = client.get("/", follow_redirects=False)
     assert r.status_code == 302
     assert "/login" in r.headers["Location"]
+
+
+def test_admin_seite_ohne_anmeldung_fuehrt_zum_login_und_zurueck(client):
+    assert client.get("/admin/matches").headers["Location"] == "/login?next=/admin/matches"
+    r = client.post("/login?next=/admin/matches", data={"name": "admin", "password": "test-admin-password"})
+    assert r.headers["Location"] == "/admin/matches"
+
+
+def test_login_fuehrt_nicht_auf_eine_reine_post_adresse(client):
+    assert client.post("/wettbewerb/wechseln", data={"competition_id": 1}).headers["Location"] == "/login"
 
 
 def test_login_with_correct_credentials_succeeds(client):
@@ -135,3 +146,106 @@ def test_logout_clears_session(client):
     r = client.get("/", follow_redirects=False)
     assert r.status_code == 302
     assert "/login" in r.headers["Location"]
+
+
+# ── Sitzungen und Startpruefung ──────────────────────────────────────────────
+
+def _person(name, password, competition):
+    from extensions import db
+    from models import Membership, Player
+    from werkzeug.security import generate_password_hash
+    p = Player(name=name, pw_hash=generate_password_hash(password))
+    db.session.add(p)
+    db.session.commit()
+    db.session.add(Membership(player_id=p.id, competition_id=competition.id, plays=True))
+    db.session.commit()
+    return p
+
+
+def _login(app, name, password):
+    c = app.test_client()
+    c.post("/login", data={"name": name, "password": password})
+    assert c.get("/").status_code == 200
+    return c
+
+
+def test_passwortwechsel_beendet_die_anderen_sitzungen(app, competition):
+    _person("Anna", "altes-pw", competition)
+    here, elsewhere = _login(app, "Anna", "altes-pw"), _login(app, "Anna", "altes-pw")
+    here.post("/passwort", data={"current": "altes-pw", "new": "neues-pw", "confirm": "neues-pw"})
+    assert here.get("/").status_code == 200
+    assert "/login" in elsewhere.get("/").headers["Location"]
+
+
+def test_neues_passwort_durch_die_spielleitung_beendet_sitzungen(app, admin_login, competition):
+    anna = _person("Anna", "altes-pw", competition)
+    session = _login(app, "Anna", "altes-pw")
+    admin_login.post("/admin/players", data={"action": "resetpw", "id": anna.id, "password": "neues-pw"})
+    assert "/login" in session.get("/").headers["Location"]
+    # Das eigene Passwort setzt man dort, ohne sich selbst abzumelden.
+    admin_login.post("/admin/players", data={"action": "resetpw", "id": 1, "password": "admin-neu"})
+    assert admin_login.get("/admin").status_code == 200
+
+
+def test_neues_konto_erbt_keine_alte_sitzung(app, admin_login, competition):
+    """SQLite vergibt die id der zuletzt angelegten, geloeschten Person neu."""
+    tom = _person("Tom", "toms-pw", competition)
+    old_id, old_session = tom.id, _login(app, "Tom", "toms-pw")
+    admin_login.post("/admin/players", data={"action": "delete", "id": old_id})
+    assert _person("Neu", "neues-pw", competition).id == old_id
+    assert "/login" in old_session.get("/").headers["Location"]
+
+
+def _env_example(key):
+    from pathlib import Path
+    text = (Path(__file__).resolve().parent.parent / ".env.example").read_text(encoding="utf-8")
+    return re.search(r"^%s=(.+)$" % key, text, re.M).group(1).strip()
+
+
+def test_kein_start_mit_dem_beispielwert_fuer_secret_key(app, monkeypatch):
+    """Der Wert steht im oeffentlichen Repo. Damit laesst sich ein Admin-Cookie faelschen."""
+    import importlib
+    import app as app_module
+    monkeypatch.setenv("SECRET_KEY", _env_example("SECRET_KEY"))
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        importlib.reload(app_module)
+
+
+def test_kein_admin_mit_dem_beispielpasswort(app, monkeypatch):
+    import app as app_module
+    from models import Player
+    Player.query.delete()
+    monkeypatch.setenv("ADMIN_PASSWORD", _env_example("ADMIN_PASSWORD"))
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
+        app_module.seed()
+    assert Player.query.count() == 0
+
+
+def test_bestehender_admin_behaelt_das_beispielpasswort_nicht(app, monkeypatch):
+    """Aeltere Versionen liessen es zu. Nach dem Update kaeme sonst weiter jeder damit hinein."""
+    import app as app_module
+    from werkzeug.security import check_password_hash, generate_password_hash
+    from extensions import db
+    from models import Player
+    example, admin = _env_example("ADMIN_PASSWORD"), Player.query.filter_by(is_admin=True).one()
+    before = admin.pw_hash
+    app_module.seed()
+    assert admin.pw_hash == before  # ein eigenes Passwort bleibt, egal was in der .env steht
+
+    admin.pw_hash = generate_password_hash(example)
+    db.session.commit()
+    monkeypatch.setenv("ADMIN_PASSWORD", example)
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
+        app_module.seed()
+    monkeypatch.setenv("ADMIN_PASSWORD", "ein-eigenes-passwort")
+    app_module.seed()
+    assert check_password_hash(admin.pw_hash, "ein-eigenes-passwort")
+
+
+def test_kein_admin_mit_leerem_passwort(app, monkeypatch):
+    import app as app_module
+    from models import Player
+    Player.query.delete()
+    monkeypatch.setenv("ADMIN_PASSWORD", "")
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
+        app_module.seed()

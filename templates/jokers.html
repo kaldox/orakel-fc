@@ -21,7 +21,7 @@
         <div class="field"><label>{{ t("Auf welches Spiel?") }}</label>
           <select name="match_id" required>
             <option value="">{{ t("— Spiel wählen —") }}</option>
-            {% for m in upcoming %}<option value="{{ m.id }}">{{ t("ST") }} {{ m.matchday }}: {{ m.home }} vs {{ m.away }} ({{ m.kickoff.strftime('%d.%m %H:%M') }})</option>{% endfor %}
+            {% for m in upcoming if jt.auto_effect == 'double' or m.matchday in matchdays %}<option value="{{ m.id }}">{{ t("ST") }} {{ m.matchday }}: {{ m.home }} vs {{ m.away }} ({{ m.kickoff.strftime('%d.%m %H:%M') }})</option>{% endfor %}
           </select></div>
       {% elif jt.auto_effect == 'sabotage' %}
         <div class="row">

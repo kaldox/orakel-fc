@@ -1,260 +1,131 @@
-<div align="center">
+# ORAKEL FC
 
-# ORAKEL FC ⚽🔮
-
-**A self-hosted prediction game for your group of friends — World Cup, Euro, Bundesliga, Champions League and more, even in parallel.**
+A self-hosted football prediction game for your group of friends: Bundesliga, Champions League, World Cup, Euro or a league of your own. The app fetches the schedule and the results itself. If you play alone, you compete against computer opponents.
 
 [![CI](https://github.com/kaldox/orakel-fc/actions/workflows/ci.yml/badge.svg)](https://github.com/kaldox/orakel-fc/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
-![Self-hosted](https://img.shields.io/badge/self--hosted-%E2%9C%93-success)
-![UI](https://img.shields.io/badge/UI-EN%20%2F%20DE-informational)
-[![Version](https://img.shields.io/badge/version-1.3.3-informational)](CHANGELOG.md)
 
-[🇩🇪 Deutsch](README.md) · **🇬🇧 English**
+[Deutsch](README.md) · English
 
-</div>
+![Standings after 14 matchdays with seven players and two computer opponents](docs/screenshots/tabelle-en.png)
 
-> *Talk is silver. Correct predictions are gold. Wrong ones are kitchen gossip.*
-
-**Jokers, secret missions, weekly challenges, special awards and chaos events** — and you can keep **adding your own ideas in the browser**, no coding required. Not everyone's thing? A single switch turns it into a **plain prediction game**. A compact **Flask + SQLite** app, everything in **one Docker container**: runs on a Raspberry Pi or any server, behind a reverse proxy for HTTPS.
+| Predict | Jokers | Computer opponents |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/tippen-en.png" width="250" alt="Prediction page with recent form, a suggestion and the group's predictions"> | <img src="docs/screenshots/joker-en.png" width="250" alt="Choosing and playing a joker"> | <img src="docs/screenshots/solo-en.png" width="250" alt="Choosing computer opponents in the admin area"> |
 
 ## Features
 
-- ⚽ **Predictions** that lock at kickoff, plus one risk pick per matchday (×2 / −4)
-- 📊 **Per-match info panel**: both teams' recent form, head-to-head record, and how the group is predicting — all from the tournament's own data, no external API needed
-- 🏟️ **Multiple tournaments/leagues in parallel** (e.g. league + cup at the same time) — with just one tournament, everything stays exactly as simple as before, no switcher shown
-- 🏆 **Live standings** with a deterministic scoring engine (tendency / goal difference / exact, knockout & underdog bonus) — works the same for a league, a cup, group+knockout, or a Swiss-model format
-- 🃏 **Jokers** with automatic effects (double, sabotage, shield, swap, …) — fully extensible
-- 🔮 **Secret missions**, 🎯 **weekly challenges**, 🏅 **awards**, 🌀 **chaos events** — all editable in the admin UI
-- 🎚️ **Plain-mode switch** — hide all the extras with one click for a classic predictions-only game
-- 🌍 **Bilingual UI** (English / German) that follows the browser, switchable any time
-- 📱 **Mobile-first**: bottom tab bar, large buttons, first-login tutorial, help page, add-to-home-screen
-- 🛠️ **Admin area**: players, fixtures (incl. JSON import), results, manual point adjustments, password reset
-- 🔒 **Security**: CSRF protection, login brute-force throttling, sensible security headers, hardened session cookies
+- **Predictions until kick-off**, then they lock. One risk pick per matchday: double points or minus 4.
+- **Automatic schedule and results** from [OpenLigaDB](https://www.openligadb.de), usually shortly after the final whistle. The app never overwrites a result you entered by hand.
+- **Computer opponents** that predict by form, always a home win, always a draw, or at random.
+- **Info for every match**: form of both teams, head-to-head record, the group's predictions and a suggestion.
+- **Jokers, secret missions, challenges, awards and chaos events.** You can edit and add to all of them in the browser. One switch hides these extras and leaves a classic prediction game.
+- **Several tournaments at once**, each with its own standings. Everyone needs only one login.
+- **English and German**, for phone and desktop. The built-in jokers, missions and awards are in German; you can rename them in the browser.
 
-## Screenshots
+The app is built with Flask and SQLite and runs in one container. A Raspberry Pi is enough for a group of 5 to 15 people.
 
-| Standings | Jokers | Help |
-|:---:|:---:|:---:|
-| ![Standings](docs/table.png) | ![Jokers](docs/joker.png) | ![Help](docs/help.png) |
+## Installation
 
-_The screenshots show the German UI; switch to English in the app at any time._
-
-## Documentation
-
-Full guides live in the **[Wiki](../../wiki)**: installation, running it on the internet with HTTPS, the season workflow, scoring rules, backups & updates, and a FAQ.
-
-A helper script (`import_helper.py`) pulls fixture lists from [openfootball](https://github.com/openfootball) and produces the import file (kickoff times converted to your timezone) — not just for the World Cup, but also Euro, Champions League, Europa League and Conference League (`python3 import_helper.py --list` shows all presets).
-
-## Multiple tournaments/leagues
-
-ORAKEL FC isn't tied to the World Cup: under **Admin → Tournaments** you can
-create as many tournaments as you like (e.g. "Premier League" and "FA Cup" at
-the same time) — each with its own fixtures, jokers/missions/awards and
-standings. A format (league, cup, group+knockout, Swiss model) only sets the
-default matchday/stage labels; scoring is identical for all of them. Players
-have a single login and can take part in several tournaments at once.
-
-With exactly **one** active tournament (the common case for most groups of
-friends), nothing changes about how the app works — no switcher, no extra
-click. The switcher in the navigation only appears once a second tournament
-is active. Existing installations are migrated to a default tournament
-automatically on the next start, with all data preserved.
-
-Fixture lists for the World Cup, Euro, Champions League, Europa League and
-Conference League are pulled straight from openfootball by
-`import_helper.py` (see below); for any other league or cup, the built-in
-generic JSON import under *Admin → Matches* does the job.
-
----
-
-## Quickstart (Docker)
+You need Docker with Compose.
 
 ```bash
 git clone https://github.com/kaldox/orakel-fc.git
 cd orakel-fc
-
 cp .env.example .env
-nano .env            # set SECRET_KEY + ADMIN_PASSWORD!
-
+nano .env                      # set SECRET_KEY and ADMIN_PASSWORD
+docker network create proxy    # first time only
 docker compose up -d --build
 ```
 
-The app then listens on **`127.0.0.1:8090`**. Generate a strong secret with `openssl rand -hex 32`.
+`openssl rand -hex 32` generates a `SECRET_KEY`. The `proxy` network connects the app to a reverse proxy. It has to exist even if you don't use one, otherwise Compose won't start.
 
-> Just trying it out? Temporarily change the port mapping to `"8090:8090"` to reach it on your LAN at `http://<server-ip>:8090`.
+The app then runs at `http://127.0.0.1:8090` and is only reachable on the server itself. To try it on your home network, put `ORAKEL_BIND=8096` into `.env`, run `docker compose up -d` again and open `http://<server-ip>:8096`.
 
-## First login
+Kick-off times and the prediction lock follow Central European Time. Set `APP_TIMEZONE` in `.env` for a different time zone.
 
-Open `http://<server>:8090/login` and sign in with the credentials from your `.env` (default user `admin`). The admin account does **not** appear in the standings. Under **Admin → Players** create one account (name + password) per participant.
+## First steps
 
-## Run it on the internet (HTTPS)
+1. Sign in with `admin` and your `ADMIN_PASSWORD`.
+2. **Admin → Matches & results**: pick a competition and click "Save & sync now".
+3. **Admin → Players**: create an account for each person.
+4. Playing alone? Click "Play myself" in the admin area and choose computer opponents.
 
-You already have a domain and nginx — you just need a vhost:
-
-```bash
-# 1. Edit orakel-fc.nginx.conf to use your domain, then:
-sudo cp orakel-fc.nginx.conf /etc/nginx/sites-available/orakel-fc
-sudo ln -s /etc/nginx/sites-available/orakel-fc /etc/nginx/sites-enabled/
-
-# 2. Test and reload
-sudo nginx -t && sudo systemctl reload nginx
-
-# 3. Get HTTPS (certbot adds the 443 block automatically)
-sudo certbot --nginx -d orakel.your-domain.tld
-```
-
-Point the subdomain's DNS A record at your server's IP (use DDNS/your domain provider's API if your home IP is dynamic).
-
-Prefer a different reverse proxy? **Nginx Proxy Manager** or **Caddy** work just as well — the container only needs to be reachable from whatever sits in front of it. A complete, beginner-friendly operations guide (HTTPS, auto-renewal, security headers, backups, updates) is in **`BETRIEB.md`** *(currently German — an English version is planned)*.
-
-## Season workflow
-
-| Step | Where | What |
-|--------|-----|-----|
-| **Create players** | Admin → Players | Name + password for each participant |
-| **Enter the fixtures** | Admin → Matches | Add matches one by one **or** import as JSON |
-| **Assign secret missions** | Admin → Assign missions | Each player gets one — only they can see it |
-| **Predictions** | Players, under "Predict" | Locks automatically at kickoff |
-| **Enter results** | Admin → Matches | Score, optionally flag "surprise"/"knockout" |
-| **Jokers** | Players under "Jokers", admin sees "Joker plays" | Automatic effects calculate themselves |
-| **Special cases** | Admin → Adjustments | Manual bonus/malus with a reason |
-| **Challenge/award winners** | Admin → Catalog | Pick a winner, points are added automatically |
-
-### Fixture import (JSON)
-Paste a list under *Admin → Matches*:
-```json
-[
-  {"home":"Mexico","away":"Poland","kickoff":"2026-06-11T18:00","matchday":"1","stage":"Group A"},
-  {"home":"Canada","away":"Switzerland","kickoff":"2026-06-12T21:00","matchday":"1","stage":"Group B","knockout":false}
-]
-```
-Required: `home`, `away`, `kickoff` (`YYYY-MM-DDTHH:MM`). Optional: `matchday`, `stage`, `knockout`. For the World Cup, Euro, Champions League, Europa League and Conference League, `import_helper.py` produces this file automatically (see above); for any other league or cup, convert your own fixture list into this format once.
-
-```bash
-python3 import_helper.py --list                                          # available tournaments
-python3 import_helper.py --competition champions-league --season 2026-27
-python3 import_helper.py --competition euro2028
-```
-
-## ⭐ Add your own ideas (the whole point)
-
-All "catalogs" are **editable in the browser** — no deploy needed. The admin area has a dedicated page to create/edit/delete:
-
-- **Jokers** · **Missions** · **Challenges** · **Awards** · **Chaos events**
-
-A new idea is just a new entry. Start small and keep adding more over the season.
-
-### Joker auto-effects
-When creating a joker you pick an `auto_effect`. The app calculates these automatically:
-
-| Effect | Result |
-|--------|---------|
-| `double` | Doubles the points from **one chosen match** |
-| `triple` | Triples **an entire matchday** |
-| `allin` | All-in on one match: tendency correct → ×3 for the day, otherwise 0 |
-| `lucky` | 0 points on a matchday → 3 consolation points anyway |
-| `sabotage` | Halves an opponent's points for one matchday |
-| `shield` | Makes a matchday immune to sabotage |
-| `swap` | Worst matchday is replaced by the league average |
-| `manual` | No automation — you score it yourself via **Adjustments** |
-
-For anything creative that can't be automated (chaos jokers, side bets, water-cooler forfeits): just pick `manual` and book the points under **Admin → Adjustments** with a reason (positive = bonus, negative like `-4` = penalty).
+During the season you hand out secret missions under **Assign missions**, enter the winners of challenges and awards in the respective catalog, and book everything else with a reason under **Point adjustments**. You add more tournaments under **Tournaments**. Once a second one is active, a switcher appears at the top.
 
 ## Scoring
 
-**Per prediction:**
-- Correct tendency: **3**
-- Correct goal difference: **5**
-- Exact result: **8**
+| Prediction | Points |
+|---|---|
+| Correct tendency (win, draw, loss) | 3 |
+| Correct goal difference | 5 |
+| Exact result | 8 |
+| Knockout match with correct tendency | +2 |
+| "Surprise" (flagged by the admin) with correct tendency | +3 |
+| Risk pick | ×2 or −4 |
 
-**Bonuses (only on a correct tendency):**
-- Knockout match: **+2**
-- Flagged "surprise": **+3**
+Points from jokers, missions, challenges and adjustments are added on top. Awards are honorary titles without points. The score after extra time counts, a penalty shoot-out does not. Players with equal points share a rank.
 
-**Risk pick** (max one per matchday): correct → **×2**, wrong → **−4**.
+<details>
+<summary>Effects for your own jokers</summary>
 
-Mission, challenge and award points plus manual adjustments are added on top. Standings update live.
+When you create a joker in the catalog, you pick one of these effects. The app calculates it for you. The doubler can be played until its match kicks off, all-in and the matchday jokers only before the first kick-off of that matchday.
 
-## Backup & update
+| Effect | What it does |
+|---|---|
+| Doubler | doubles the points of one chosen match |
+| Comeback | triples a matchday, only for the lower half of the standings |
+| All-in | correct tendency in the chosen match: points of the day ×3, otherwise 0 |
+| Lucky joker | turns 0 points on a matchday into 3 |
+| Sabotage | halves another player's points for one matchday |
+| Shield | makes a matchday immune to sabotage |
+| Swap | your worst matchday counts like the group's average |
+| Manual | no automation, book the points under **Point adjustments** |
 
-All data lives in a single file: `./data/orakel.db`.
-```bash
-# Backup
-cp data/orakel.db data/orakel-backup-$(date +%F).db
+</details>
+
+## Competitions
+
+Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal and Champions League are available from a list. For anything else enter the [OpenLigaDB shortcut](https://api.openligadb.de/getavailableleagues), for example `uel2026` for the Europa League or `uecl2026` for the Conference League. A tournament belongs to one competition in one season. For the next season, add a new one.
+
+If a competition is missing there, paste the schedule as JSON under **Matches & results**:
+
+```json
+[
+  {"home": "Mexico", "away": "Poland", "kickoff": "2026-06-11T18:00", "matchday": "1", "stage": "Group A"}
+]
 ```
 
-**Update** (data is preserved — it lives in a volume):
+`home`, `away` and `kickoff` are required, `matchday`, `stage` and `knockout` are optional. For World Cups and Euros, `import_helper.py` creates the file from [openfootball](https://github.com/openfootball) data, with kick-off times in Swiss time. For a different time zone, put `APP_TIMEZONE=Europe/London`, for example, in front of the command.
+
 ```bash
-git pull        # or copy in the new files
+python3 import_helper.py --list
+python3 import_helper.py --competition euro2028 --no-translate
+```
+
+## Running it on the internet
+
+Only behind a reverse proxy with HTTPS, and with `COOKIE_SECURE=1` in `.env`. The [wiki](https://github.com/kaldox/orakel-fc/wiki) covers HTTPS and backups in English. The full [operations guide](BETRIEB.md) is in German. For nginx directly on the server there is [orakel-fc.nginx.conf](orakel-fc.nginx.conf).
+
+All data lives in `data/orakel.db` and survives an update:
+
+```bash
+git pull
 docker compose up -d --build
 ```
 
-See `BETRIEB.md` for a ready-made backup script and a more detailed update flow.
+The [changelog](CHANGELOG.md) (in German) lists what changed.
 
-## Security
-
-- Make sure to change **`SECRET_KEY`** and **`ADMIN_PASSWORD`** in `.env` — the app refuses to start without a `SECRET_KEY`.
-- The container binds to `127.0.0.1` — only reachable from outside via your reverse proxy + HTTPS.
-- Inside the container the app runs as its own user `orakel`, not as root. Existing `data/` folders are taken over automatically on start.
-- For a small group of friends (5–15 people), 1 worker + SQLite is plenty. Only consider Postgres if you expect heavy concurrent writes.
-
-## Tests
+## Development
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-pip install pytest
-python3 -m pytest tests/      # 79 tests: scoring, login/brute-force/open-redirect, routes, competitions, import, stats
+pip install -r requirements.txt pytest
+python3 -m pytest
+SECRET_KEY=dev python3 app.py    # http://127.0.0.1:8090, login admin / admin
 ```
 
----
-
-## Project structure
-
-```
-orakel-fc/
-├── app.py                  # app setup: config, extensions, blueprint registration
-├── extensions.py           # db, csrf (Flask extension instances)
-├── models.py                # SQLAlchemy models (Player, Match, Tip, Joker, Competition, …)
-├── competitions.py          # tournament selection (current tournament, switcher, memberships)
-├── auth.py                  # login, brute-force protection, open-redirect protection, decorators
-├── scoring.py                # scoring engine (point calculation, standings)
-├── settings.py                # key/value settings (e.g. plain-mode switch)
-├── security.py                # HTTP security headers
-├── i18n_helpers.py            # language-selection logic (uses i18n.py)
-├── i18n.py                    # translation table (German → English)
-├── catalog_config.py          # shared config for joker effects & admin catalogs
-├── routes/
-│   ├── public.py            # player-facing routes (predict, jokers, standings, …)
-│   └── admin.py              # admin routes (players, fixtures, catalogs, adjustments)
-├── templates/              # all HTML pages
-├── static/style.css        # ORAKEL theme (dark, green/gold)
-├── tests/                    # pytest suite (scoring, auth, routes, tournaments, import)
-├── import_helper.py          # fixture import: World Cup/Euro/Champions League/Europa League/…
-├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml
-├── orakel-fc.nginx.conf    # ready-made nginx server block
-└── .env.example            # config template
-```
-
-Have fun — and may the best oracle win. 🏆
-
----
+See [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. Please report security issues privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-Released under the **MIT License** (see `LICENSE`). Use, modify and share it freely. Pull requests and ideas are welcome.
-
-## Contributing / running your own instance
-
-1. Clone the repo, `cp .env.example .env` and set the values (`SECRET_KEY`, `ADMIN_PASSWORD`).
-2. `docker compose up -d --build` — the app runs on `127.0.0.1:8090`.
-3. For internet use, put a reverse proxy with HTTPS in front (Nginx Proxy Manager,
-   Caddy, or nginx + certbot) — step by step in `BETRIEB.md`.
-
-> Note: `.env` and the `data/` folder (database) are excluded via `.gitignore` and must **never** be committed.
+[MIT](LICENSE)

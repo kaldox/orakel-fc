@@ -5,11 +5,11 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      # App ist dann auf dem Server unter http://127.0.0.1:8090 erreichbar.
+      # Standard: nur auf dem Server unter http://127.0.0.1:8090 erreichbar.
       # Fuer den Betrieb im Internet einen Reverse-Proxy (HTTPS) davorsetzen –
-      # siehe BETRIEB.md. Wer testweise von aussen drauf will, kann "8090:8090"
-      # nehmen (dann ohne TLS direkt erreichbar – nur zum Ausprobieren).
-      - "127.0.0.1:8090:8090"
+      # siehe BETRIEB.md. Zum Ausprobieren im Heimnetz in der .env z. B.
+      # ORAKEL_BIND=8096 setzen (dann ohne TLS auf allen Schnittstellen, Port 8096).
+      - "${ORAKEL_BIND:-127.0.0.1:8090}:8090"
     volumes:
       - ./data:/app/data
     networks:

@@ -180,3 +180,23 @@ def test_platzhalter_erkennung():
 def test_current_season_format():
     season = ih._current_season()
     assert len(season) == 7 and season[4] == "-"
+
+
+def test_zielzeitzone_folgt_der_app(monkeypatch):
+    import importlib
+    monkeypatch.setenv("APP_TIMEZONE", "Europe/London")
+    try:
+        assert importlib.reload(ih).TARGET_TZ_NAME == "Europe/London"
+    finally:
+        monkeypatch.delenv("APP_TIMEZONE")
+        importlib.reload(ih)
+
+
+def test_ausgabe_nennt_die_eingestellte_zeitzone(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(ih, "TARGET_TZ_NAME", "Europe/London")
+    monkeypatch.setattr(ih, "fetch", lambda url: CL_SNIPPET)
+    monkeypatch.setattr("sys.argv", ["import_helper.py", "--competition", "champions-league", "--season", "2024-25",
+                                     "--out", str(tmp_path / "import.json")])
+    ih.main()
+    out = capsys.readouterr().out
+    assert "Europe/London" in out and "Schweizer" not in out

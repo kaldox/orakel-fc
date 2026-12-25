@@ -2,29 +2,39 @@
 """
 Gemeinsame pytest-Fixtures fuer ORAKEL FC.
 
-Jeder Test bekommt eine frische In-Memory-SQLite-DB und eine isolierte
-Flask-App-Instanz - Tests beeinflussen sich nicht gegenseitig und ruehren
-nie an einer echten orakel.db.
+Jeder Test bekommt eine frische Datenbank in einem Wegwerf-Ordner und eine
+isolierte Flask-App-Instanz - Tests beeinflussen sich nicht gegenseitig und
+ruehren nie an einer echten orakel.db.
 """
+import atexit
 import os
+import shutil
+import tempfile
 
 # WICHTIG: Umgebungsvariablen muessen gesetzt sein, BEVOR app.py importiert
 # wird (SECRET_KEY wird beim Modul-Import geprueft, siehe app.py).
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production")
 os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("ADMIN_NAME", "admin")
+# Kein Hintergrund-Thread in Tests; Jobs werden dort direkt aufgerufen.
+os.environ["ORAKEL_JOBS"] = "0"
+# Immer ueberschreiben, nicht setdefault: app.py oeffnet die Datenbank in DATA_DIR
+# schon beim Import, und die Fixture unten leert sie nach jedem Test. Im Container
+# zeigt DATA_DIR auf die echten Daten.
+_TMP_DATA = tempfile.mkdtemp(prefix="orakel-test-")
+os.environ["DATA_DIR"] = _TMP_DATA
+atexit.register(shutil.rmtree, _TMP_DATA, ignore_errors=True)
 
 import pytest
 
 
 @pytest.fixture()
 def app():
-    """Frische App-Instanz mit In-Memory-SQLite pro Test."""
+    """Frische App-Instanz mit leerer Datenbank pro Test."""
     import importlib
     import app as app_module
     importlib.reload(app_module)  # frischer Modulzustand pro Test
 
-    app_module.app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
     app_module.app.config["TESTING"] = True
     # CSRF in den meisten Tests ausgeschaltet; test_auth.py prueft ihn separat.
     app_module.app.config["WTF_CSRF_ENABLED"] = False
@@ -35,6 +45,7 @@ def app():
         yield app_module.app
         app_module.db.session.remove()
         app_module.db.drop_all()
+        app_module.db.engine.dispose()  # sonst haelt Windows die Datei fest
 
 
 @pytest.fixture()

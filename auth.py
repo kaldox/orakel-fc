@@ -3,11 +3,13 @@
 Authentifizierung und Zugriffsschutz fuer ORAKEL FC.
 
 Enthaelt:
-- current_player(): aktuell eingeloggter Spieler (oder None)
+- start_session() / current_player(): Anmeldung und aktuell eingeloggter
+  Spieler (oder None)
 - login_required / admin_required: Route-Decorators
 - Bruteforce-Schutz fuer den Login (in-memory, siehe Kommentar unten)
 - _safe_next_target(): Schutz gegen Open-Redirect ueber ?next=
 """
+import hashlib
 import time
 import threading
 from functools import wraps
@@ -60,21 +62,38 @@ def _safe_next_target(value):
     # Kein Schema (http/https) und kein Host -> rein relativer Pfad, sicher.
     if parsed.scheme or parsed.netloc:
         return None
-    if not value.startswith("/") or value.startswith("//"):
+    if not value.startswith("/") or value.startswith("//") or not value.isprintable():
         return None
     return value
 
 
+def _stamp(player):
+    """Aendert sich mit dem Passwort. Damit enden nach einem Wechsel alle anderen
+    Sitzungen, und wer die id einer geloeschten Person bekommt, erbt deren nicht."""
+    return hashlib.sha256(player.pw_hash.encode()).hexdigest()[:16]
+
+
+def start_session(player):
+    session["pid"], session["stamp"] = player.id, _stamp(player)
+
+
 def current_player():
     pid = session.get("pid")
-    return db.session.get(Player, pid) if pid else None
+    p = db.session.get(Player, pid) if pid else None
+    return p if p and session.get("stamp") == _stamp(p) else None
+
+
+def _to_login():
+    # Nach dem Login zurueck auf dieselbe Seite, falls man sie aufrufen kann.
+    back = request.path if "GET" in request.url_rule.methods else None
+    return redirect(url_for("public.login", next=back))
 
 
 def login_required(f):
     @wraps(f)
     def wrap(*a, **k):
         if not current_player():
-            return redirect(url_for("public.login", next=request.path))
+            return _to_login()
         return f(*a, **k)
     return wrap
 
@@ -83,7 +102,9 @@ def admin_required(f):
     @wraps(f)
     def wrap(*a, **k):
         p = current_player()
-        if not p or not p.is_admin:
+        if not p:
+            return _to_login()
+        if not p.is_admin:
             abort(403)
         return f(*a, **k)
     return wrap

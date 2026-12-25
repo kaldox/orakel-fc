@@ -27,6 +27,43 @@
 </div>
 {% endif %}
 
+<div class="card" style="border-color:rgba(52,232,158,.35)">
+  <h3>⚡ {{ t("Spielplan & Ergebnisse automatisch") }}</h3>
+  <p class="muted small">{{ t("Holt den Spielplan und trägt Ergebnisse kurz nach Abpfiff selbst ein – Quelle ist OpenLigaDB (frei, ohne Anmeldung). Gewertet wird das Ergebnis nach Verlängerung, ohne Elfmeterschießen. Von Hand eingetragene Ergebnisse werden nie überschrieben.") }}</p>
+  {% set preset_keys = feed_presets|map(attribute=0)|list %}
+  <form method="post" action="{{ url_for('admin.admin_feed') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="save">
+    <div class="row">
+      <div class="field"><label>{{ t("Wettbewerb") }}</label>
+        <select name="league">
+          <option value="">{{ t("— auswählen —") }}</option>
+          {% for key, label, _fmt in feed_presets %}<option value="{{ key }}" {% if comp.feed_league == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% if comp.feed_league and comp.feed_league not in preset_keys %}<option value="{{ comp.feed_league }}" selected>{{ comp.feed_league }}</option>{% endif %}
+        </select></div>
+      <div class="field" style="flex:0;min-width:150px"><label>{{ t("oder OpenLigaDB-Kürzel") }}</label>
+        <input name="league_custom" placeholder="{{ t('z.B. bl1') }}" value=""></div>
+      <div class="field" style="flex:0;min-width:110px"><label>{{ t("Saison (Startjahr)") }}</label>
+        <input name="season" inputmode="numeric" value="{{ comp.feed_season or default_season }}"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" name="auto" {% if comp.feed_auto or not comp.feed_league %}checked{% endif %}> {{ t("Ergebnisse und Verschiebungen automatisch nachtragen (alle paar Minuten)") }}</label>
+    <button class="btn">{{ t("Speichern & jetzt abgleichen") }}</button>
+  </form>
+  {% if comp.feed_league %}
+  <p class="small" style="margin:10px 0 0">
+    <span class="tag {% if comp.feed_status and comp.feed_status.startswith('Fehler') %}coral{% else %}green{% endif %}">{{ comp.feed_league }} · {{ comp.feed_season }}{% if comp.feed_auto %} · {{ t("automatisch") }}{% endif %}</span>
+    {% if comp.feed_synced_at %}<span class="muted">{{ t("Letzter Abgleich") }}: {{ (comp.feed_synced_at|local).strftime('%d.%m. %H:%M') }} – {{ comp.feed_status or '' }}</span>{% endif %}
+  </p>
+  <form method="post" action="{{ url_for('admin.admin_feed') }}" style="margin-top:8px;display:flex;gap:6px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn sec sm" name="action" value="sync">{{ t("Jetzt abgleichen") }}</button>
+    <button class="btn sec sm" name="action" value="off" onclick="return confirm('{{ t('Automatik ausschalten? Bereits geholte Spiele bleiben.') }}')">{{ t("Automatik aus") }}</button>
+  </form>
+  {% elif comp.feed_status %}
+  <p class="small muted" style="margin:10px 0 0">{{ comp.feed_status }}</p>
+  {% endif %}
+</div>
+
 <div class="card">
   <h3>{{ t("Neues Spiel anlegen") }}</h3>
   <form method="post">
@@ -73,9 +110,11 @@
         <td>
           <form method="post" action="{{ url_for('admin.admin_result', mid=m.id) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input class="score-in" name="home_goals" inputmode="numeric" value="{{ m.home_goals if m.home_goals is not none else '' }}">
+            {% set home, away = ('' if m.home_goals is none else m.home_goals), ('' if m.away_goals is none else m.away_goals) %}
+            <input type="hidden" name="loaded" value="{{ home }}:{{ away }}">
+            <input class="score-in" name="home_goals" inputmode="numeric" value="{{ home }}">
             <span class="mono">:</span>
-            <input class="score-in" name="away_goals" inputmode="numeric" value="{{ m.away_goals if m.away_goals is not none else '' }}">
+            <input class="score-in" name="away_goals" inputmode="numeric" value="{{ away }}">
             <label class="mono small" style="display:inline-flex;gap:4px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" name="surprise" {% if m.surprise %}checked{% endif %}> {{ t("Überr.") }}</label>
             <label class="mono small" style="display:inline-flex;gap:4px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" name="is_knockout" {% if m.is_knockout %}checked{% endif %}> KO</label>
             <button class="btn sm">{{ t("Speichern") }}</button>

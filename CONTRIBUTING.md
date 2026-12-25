@@ -21,8 +21,8 @@ pip install -r requirements.txt pytest
 python3 -m pytest tests/
 ```
 
-The test suite sets its own `SECRET_KEY` / `ADMIN_PASSWORD` defaults, uses an
-in-memory SQLite DB per test and never touches a real `orakel.db`.
+The test suite sets its own `SECRET_KEY` / `ADMIN_PASSWORD` defaults, uses a
+throwaway database in the temp folder and never touches a real `orakel.db`.
 
 ## Workflow
 
@@ -84,7 +84,7 @@ python3 -m pytest tests/
 ```
 
 Die Testsuite setzt ihre eigenen `SECRET_KEY`/`ADMIN_PASSWORD`-Defaults, nutzt
-pro Test eine In-Memory-SQLite-DB und rührt nie an einer echten `orakel.db`.
+eine Wegwerf-Datenbank im Temp-Ordner und rührt nie an einer echten `orakel.db`.
 
 ## Ablauf
 

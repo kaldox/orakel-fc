@@ -19,7 +19,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-{% set ep = request.endpoint %}
+{# Ohne Blueprint-Namen: 'public.dashboard' -> 'dashboard' #}
+{% set ep = (request.endpoint or '').split('.')|last %}
 {% macro langsw() %}<span class="langsw"><a class="lang {% if lang=='de' %}on{% endif %}" href="{{ url_for('public.set_lang', code='de') }}">DE</a><a class="lang {% if lang=='en' %}on{% endif %}" href="{{ url_for('public.set_lang', code='en') }}">EN</a></span>{% endmacro %}
 {% macro compsw() %}
 {% if competitions and competitions|length > 1 %}
@@ -89,7 +90,7 @@
     <p class="muted small" style="margin:0 0 8px">{{ t("In 30 Sekunden erklärt.") }}</p>
     <div class="tut-step"><span class="n">1</span><span class="ic">⚽</span><div><b>{{ t("Spiele tippen") }}</b><span>{{ t("Unter „Tippen“ dein Ergebnis eingeben und speichern. Bis zum Anpfiff kannst du es ändern.") }}</span></div></div>
     <div class="tut-step"><span class="n">2</span><span class="ic">🎯</span><div><b>{{ t("Punkte sammeln") }}</b><span>{{ t("Je genauer dein Tipp, desto mehr Punkte. Das exakte Ergebnis bringt am meisten.") }}</span></div></div>
-    {% if not simple_mode %}<div class="tut-step"><span class="n">3</span><span class="ic">🃏</span><div><b>{{ t("Joker einsetzen") }}</b><span>{{ t("Joker bringen Extra-Vorteile – jeder nur einmal. Das ℹ️ neben jedem Joker erklärt, was er macht.") }}</span></div></div>{% endif %}
+    {% if not simple_mode %}<div class="tut-step"><span class="n">3</span><span class="ic">🃏</span><div><b>{{ t("Joker einsetzen") }}</b><span>{{ t("Joker bringen Extra-Vorteile. Das ℹ️ neben jedem Joker erklärt, was er macht.") }}</span></div></div>{% endif %}
     <div class="tut-step"><span class="n">{% if simple_mode %}3{% else %}4{% endif %}</span><span class="ic">🏆</span><div><b>{{ t("Rangliste") }}</b><span>{{ t("Unter „Tabelle“ siehst du jederzeit deinen aktuellen Platz.") }}</span></div></div>
     <div style="display:flex;gap:8px;margin-top:16px">
       <button class="btn" style="flex:1" onclick="closeTutorial()">{{ t("Los geht's!") }}</button>

@@ -4,9 +4,32 @@ Datenbankmodelle fuer ORAKEL FC.
 
 Alle SQLAlchemy-Modelle an einer Stelle, getrennt von Routen und Logik.
 """
+import os
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import text
 
 from extensions import db
+
+# Zeitzone, in der Anstosszeiten gespeichert und verglichen werden. Bewusst
+# unabhaengig von der Systemzeit: Ein Docker-Container laeuft sonst in UTC und
+# wuerde Tipps 1-2 Stunden zu spaet sperren.
+APP_TIMEZONE = os.environ.get("APP_TIMEZONE") or "Europe/Zurich"
+_TZ = ZoneInfo(APP_TIMEZONE)
+
+
+def now_local():
+    """Aktuelle Wanduhrzeit in APP_TIMEZONE, ohne Zeitzonen-Info - im selben
+    Format wie Match.kickoff gespeichert ist."""
+    return datetime.now(_TZ).replace(tzinfo=None)
+
+
+def to_local(dt_utc):
+    """UTC-Zeitpunkt (aware oder naiv als UTC gemeint) -> naive Ortszeit."""
+    if dt_utc.tzinfo is None:
+        dt_utc = dt_utc.replace(tzinfo=timezone.utc)
+    return dt_utc.astimezone(_TZ).replace(tzinfo=None)
 
 
 def utcnow():
@@ -24,6 +47,9 @@ class Player(db.Model):
     is_admin = db.Column(db.Boolean, default=False)
     plays = db.Column(db.Boolean, default=True)  # veraltet, ungenutzt seit Membership.plays (Abwaertskompatibilitaet)
     created_at = db.Column(db.DateTime, default=utcnow)
+    # Computer-Gegner (siehe bots.py): kein Login moeglich, tippt automatisch.
+    is_bot = db.Column(db.Boolean, default=False)
+    bot_strategy = db.Column(db.String(20))
 
 
 class Competition(db.Model):
@@ -41,6 +67,16 @@ class Competition(db.Model):
     active = db.Column(db.Boolean, default=True)
     sort_order = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=utcnow)
+    # Automatischer Spielplan/Ergebnisse (siehe feeds.py). feed_league ist das
+    # OpenLigaDB-Kuerzel (z.B. "bl1"), feed_season das Startjahr ("2026").
+    feed_league = db.Column(db.String(40))
+    feed_season = db.Column(db.String(10))
+    feed_auto = db.Column(db.Boolean, default=False)
+    feed_synced_at = db.Column(db.DateTime)
+    feed_status = db.Column(db.String(300))
+    # Hier geloeschte Spiele (Match.ext_id, durch Leerzeichen getrennt), damit der
+    # naechste Abgleich sie nicht wieder anlegt.
+    feed_ignored = db.Column(db.Text)
 
 
 class Membership(db.Model):
@@ -65,6 +101,13 @@ class Match(db.Model):
     is_knockout = db.Column(db.Boolean, default=False)
     surprise = db.Column(db.Boolean, default=False)
     finished = db.Column(db.Boolean, default=False)
+    # ID des Spiels in der externen Quelle (z.B. "oldb:83221"), damit
+    # Verschiebungen und Ergebnisse dem richtigen Spiel zugeordnet werden.
+    ext_id = db.Column(db.String(40))
+    # JSON: was die Quelle zuletzt gemeldet hat (home, away, kickoff) und welches
+    # Ergebnis der Abgleich zuletzt geschrieben hat (score). Daran erkennt feeds.py
+    # den Unterschied zwischen "Quelle geaendert" und "von Hand geaendert".
+    feed_state = db.Column(db.Text)
 
     @property
     def has_result(self):
@@ -72,7 +115,7 @@ class Match(db.Model):
 
     @property
     def locked(self):
-        return datetime.now() >= self.kickoff
+        return bool(self.finished) or now_local() >= self.kickoff
 
 
 class Tip(db.Model):
@@ -170,3 +213,32 @@ class Setting(db.Model):
     """Einfacher Schluessel/Wert-Speicher fuer App-Einstellungen."""
     key = db.Column(db.String(50), primary_key=True)
     value = db.Column(db.String(200), default="")
+
+
+# Verweise, ohne deren Ziel eine Zeile sinnlos ist: (Tabelle, Spalte, Ziel).
+_REFERENCES = [
+    ("membership", "player_id", "player"),
+    ("tip", "player_id", "player"),
+    ("tip", "match_id", "match"),
+    ("joker_play", "player_id", "player"),
+    ("joker_play", "target_player_id", "player"),
+    ("joker_play", "match_id", "match"),
+    ("joker_play", "joker_type_id", "joker_type"),
+    ("mission_assignment", "player_id", "player"),
+    ("mission_assignment", "mission_id", "mission"),
+    ("adjustment", "player_id", "player"),
+]
+
+
+def remove_orphans():
+    """Loescht, was auf geloeschte Personen, Spiele, Joker oder Missionen zeigt.
+    SQLite vergibt die hoechste id nach dem Loeschen wieder: Das naechste Konto haette
+    sonst die Tipps und Punkte der geloeschten Person. Der Aufrufer macht den Commit."""
+    db.session.flush()
+    for table, column, target in _REFERENCES:
+        # IS NOT NULL: Ist die Zieltabelle leer, waere sonst auch NULL "nicht enthalten".
+        db.session.execute(text('DELETE FROM "%s" WHERE %s IS NOT NULL AND %s NOT IN (SELECT id FROM "%s")'
+                                % (table, column, column, target)))
+    for table in ("challenge", "award"):
+        db.session.execute(text("UPDATE %s SET winner_player_id = NULL "
+                                "WHERE winner_player_id NOT IN (SELECT id FROM player)" % table))

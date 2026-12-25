@@ -21,6 +21,36 @@
   {% endif %}
 </div>
 
+<div class="card">
+  <h3>🎮 {{ t("Solo & Computer-Gegner") }}</h3>
+  <p class="muted small">{{ t("Allein spielen? Trag dich selbst als Mitspieler:in ein und hol dir Computer-Gegner dazu. Sie tippen kurz vor Anpfiff automatisch und stehen ganz normal in der Tabelle.") }}</p>
+  <form method="post" action="{{ url_for('admin.admin_solo') }}" style="margin-bottom:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="selfplay">
+    {% if i_play %}
+      <span class="tag green">{{ t("Du spielst in diesem Turnier mit") }}</span>
+      <input type="hidden" name="on" value="0">
+      <button class="btn sec sm">{{ t("Nicht mehr mitspielen") }}</button>
+    {% else %}
+      <input type="hidden" name="on" value="1">
+      <button class="btn sm">{{ t("Selbst mitspielen") }}</button>
+      <span class="muted small">{{ t("Du tippst dann mit deinem Admin-Konto und stehst in der Tabelle.") }}</span>
+    {% endif %}
+  </form>
+  <form method="post" action="{{ url_for('admin.admin_solo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="bots">
+    {% for key, b in bots.items() %}
+    <label class="botopt">
+      <input type="checkbox" name="bot" value="{{ key }}" {% if key in active_bots %}checked{% endif %}>
+      <span><b>{{ b.name }}</b><br><span class="muted small">{{ t(b.desc) }}</span></span>
+    </label>
+    {% endfor %}
+    <p class="muted small" style="margin:6px 0 10px">{{ t("Bots spielen keine Joker und keine Risiko-Tipps. Ihre Tipps siehst du nach dem Anpfiff im ℹ️ beim Spiel.") }}</p>
+    <button class="btn sec sm">{{ t("Computer-Gegner speichern") }}</button>
+  </form>
+</div>
+
 <div class="grid g3" style="margin-bottom:10px">
   <div class="tile"><p class="nm">{{ stats.players }}</p><p class="ds">{{ t("Mitspielende") }}</p></div>
   <div class="tile"><p class="nm">{{ stats.finished }} / {{ stats.matches }}</p><p class="ds">{{ t("Spiele gewertet") }}</p></div>

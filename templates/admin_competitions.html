@@ -13,7 +13,7 @@
       <div class="field" style="min-width:220px">
         <label>{{ t("Format") }}</label>
         <select name="format">
-          {% for key, f in formats.items() %}<option value="{{ key }}">{{ f.label }}</option>{% endfor %}
+          {% for key, f in formats.items() %}<option value="{{ key }}">{{ t(f.label) }}</option>{% endfor %}
         </select>
       </div>
     </div>
@@ -31,7 +31,7 @@
         <td class="mono muted">{{ c.id }}</td>
         <td><b>{{ c.name }}</b>{% if current and c.id==current.id %}<span class="tag green">{{ t("aktiv") }}</span>{% endif %}
             <br><span class="small muted">{{ t(c.matchday_label) }} · {{ t(c.stage_label) }}</span></td>
-        <td class="small muted">{{ formats.get(c.format, {}).get('label', c.format) }}</td>
+        <td class="small muted">{{ t(formats.get(c.format, {}).get('label', c.format)) }}</td>
         <td class="mono">{{ counts.get(c.id, 0) }}</td>
         <td>{% if not c.active %}<span class="tag muted">{{ t("archiviert") }}</span>{% endif %}</td>
         <td class="r" style="white-space:nowrap">

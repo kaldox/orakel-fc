@@ -15,11 +15,12 @@ import os
 from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import text
-from werkzeug.security import generate_password_hash
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db, csrf
 from models import (Award, Challenge, ChaosEvent, Competition, JokerType,
-                     Membership, Mission, Player)
+                     Membership, Mission, Player, remove_orphans, to_local)
 from auth import current_player
 from competitions import FORMAT_PRESETS, current_competition, my_competitions, slugify
 from security import apply_security_headers
@@ -33,10 +34,15 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 app = Flask(__name__)
 
+# Werte aus .env.example. Sie stehen im oeffentlichen Repo: Mit dem SECRET_KEY koennte
+# sich jeder ein Admin-Cookie bauen.
+_EXAMPLE_SECRET_KEY = "bitte-hier-einen-langen-zufallswert-eintragen"
+_EXAMPLE_PASSWORD = "bitte-unbedingt-aendern"
+
 _secret_key = os.environ.get("SECRET_KEY")
-if not _secret_key:
+if not _secret_key or _secret_key == _EXAMPLE_SECRET_KEY:
     raise RuntimeError(
-        "SECRET_KEY ist nicht gesetzt. Bitte in der .env einen zufälligen Wert "
+        "SECRET_KEY ist nicht gesetzt oder noch der Beispielwert. Bitte in der .env einen zufälligen Wert "
         "hinterlegen, z.B. erzeugt mit: python3 -c \"import secrets; print(secrets.token_hex(32))\""
     )
 app.config["SECRET_KEY"] = _secret_key
@@ -51,6 +57,8 @@ LEAGUE_NAME = os.environ.get("LEAGUE_NAME", "ORAKEL FC")
 
 db.init_app(app)
 csrf.init_app(app)
+# Zeitstempel (in UTC gespeichert) in Ortszeit anzeigen: {{ x|local }}
+app.jinja_env.filters["local"] = to_local
 
 app.register_blueprint(public)
 app.register_blueprint(admin_bp)
@@ -60,6 +68,16 @@ app.register_blueprint(admin_bp)
 def _handle_csrf(e):
     flash(t("Deine Sitzung ist abgelaufen. Bitte lade die Seite neu und versuch es erneut."), "error")
     return redirect(request.referrer or url_for("public.login"))
+
+
+@app.errorhandler(IntegrityError)
+def _handle_duplicate(e):
+    # Doppelklick: Die zweite Anfrage will dasselbe noch einmal anlegen.
+    db.session.rollback()
+    if request.method != "POST":
+        raise e
+    app.logger.warning("Zweimal abgeschickt, einmal gespeichert: %s", e.orig)
+    return redirect(request.referrer or url_for("public.dashboard"))
 
 
 @app.errorhandler(403)
@@ -104,8 +122,10 @@ def _migrate_to_competitions():
        SQLite-Dateien haben diese Spalte noch nicht).
     2. Genau eine Default-Competition sicherstellen (aus LEAGUE_NAME).
     3. Alle Zeilen ohne competition_id auf dieses Default-Turnier ziehen.
-    4. Jede:n bestehende:n Spieler:in (Player.plays) als Membership in
-       diesem Turnier eintragen.
+    4. Nur beim Umstieg selbst: jede:n bestehende:n Spieler:in (Player.plays)
+       als Membership in diesem Turnier eintragen. Bei spaeteren Starts nicht
+       mehr, sonst waeren abgemeldete Bots und Leute aus anderen Turnieren
+       nach jedem Neustart wieder dabei.
     """
     with db.engine.connect() as conn:
         for table in _COMPETITION_TABLES:
@@ -121,29 +141,64 @@ def _migrate_to_competitions():
         default = Competition(slug=slugify(LEAGUE_NAME), name=LEAGUE_NAME, format=fmt,
                               matchday_label=labels["matchday_label"], stage_label=labels["stage_label"])
         db.session.add(default)
-        db.session.commit()
+        db.session.flush()  # vergibt die id, gespeichert wird alles zusammen unten
+        already = {m.player_id for m in Membership.query.filter_by(competition_id=default.id).all()}
+        for p in Player.query.all():
+            if not p.is_admin and p.id not in already:
+                db.session.add(Membership(player_id=p.id, competition_id=default.id, plays=p.plays))
 
     for table in _COMPETITION_TABLES:
         db.session.execute(text("UPDATE %s SET competition_id = :cid WHERE competition_id IS NULL" % table),
                            {"cid": default.id})
     db.session.commit()
-
-    already = {m.player_id for m in Membership.query.filter_by(competition_id=default.id).all()}
-    for p in Player.query.all():
-        if not p.is_admin and p.id not in already:
-            db.session.add(Membership(player_id=p.id, competition_id=default.id, plays=p.plays))
-    db.session.commit()
     return default
+
+
+# Spalten, die nach dem ersten Release dazugekommen sind. db.create_all()
+# legt nur fehlende Tabellen an, keine Spalten in bestehenden - deshalb hier
+# idempotent per ALTER TABLE nachziehen (Tabelle, Spalte, SQL-Typ inkl. Default).
+_ADDED_COLUMNS = [
+    ("player", "is_bot", "BOOLEAN DEFAULT 0"),
+    ("player", "bot_strategy", "VARCHAR(20)"),
+    ("match", "ext_id", "VARCHAR(40)"),
+    ("competition", "feed_league", "VARCHAR(40)"),
+    ("competition", "feed_season", "VARCHAR(10)"),
+    ("competition", "feed_auto", "BOOLEAN DEFAULT 0"),
+    ("competition", "feed_synced_at", "DATETIME"),
+    ("competition", "feed_status", "VARCHAR(300)"),
+    ("competition", "feed_ignored", "TEXT"),
+    ("match", "feed_state", "TEXT"),
+]
+
+
+def _migrate_added_columns():
+    with db.engine.connect() as conn:
+        for table, col, sqltype in _ADDED_COLUMNS:
+            cols = [row[1] for row in conn.execute(text('PRAGMA table_info("%s")' % table))]
+            if col not in cols:
+                conn.execute(text('ALTER TABLE "%s" ADD COLUMN %s %s' % (table, col, sqltype)))
+        conn.commit()
 
 
 def seed():
     db.create_all()
+    _migrate_added_columns()
     default_competition = _migrate_to_competitions()
+    remove_orphans()  # Reste aus Versionen, die beim Loeschen nicht aufgeraeumt haben
+    db.session.commit()
     cid = default_competition.id
-    if not Player.query.filter_by(is_admin=True).first():
-        pw = os.environ.get("ADMIN_PASSWORD", "admin")
-        db.session.add(Player(name=os.environ.get("ADMIN_NAME", "admin"),
-                              pw_hash=generate_password_hash(pw), is_admin=True, plays=False))
+    admins = Player.query.filter_by(is_admin=True).all()
+    # Bis 1.3.3 liess sich ein Admin mit dem Beispielpasswort anlegen
+    exposed = [p for p in admins if check_password_hash(p.pw_hash, _EXAMPLE_PASSWORD)]
+    if exposed or not admins:
+        pw = os.environ.get("ADMIN_PASSWORD", "" if exposed else "admin")
+        if not pw or pw == _EXAMPLE_PASSWORD:
+            raise RuntimeError("ADMIN_PASSWORD ist leer oder noch der Beispielwert. Bitte in der .env ein eigenes setzen.")
+        for p in exposed:
+            p.pw_hash = generate_password_hash(pw)
+        if not admins:
+            db.session.add(Player(name=os.environ.get("ADMIN_NAME", "admin"),
+                                  pw_hash=generate_password_hash(pw), is_admin=True, plays=False))
         db.session.commit()
     if JokerType.query.filter_by(competition_id=cid).count() == 0:
         for n, e, d, eff, mx in [
@@ -217,6 +272,12 @@ def seed():
 
 with app.app_context():
     seed()
+
+# Bot-Tipps + automatische Ergebnisse im Hintergrund (siehe jobs.py).
+# ORAKEL_JOBS=0 schaltet das ab (Tests, oder wer es nicht will).
+if os.environ.get("ORAKEL_JOBS", "1") == "1":
+    import jobs
+    jobs.start(app)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8090)), debug=False)

@@ -6,7 +6,7 @@
 
 <div class="card" style="padding:8px">
   <table>
-    <thead><tr><th>#</th><th>{{ t("Spieler:in") }}</th><th>{{ t("Joker") }}</th><th>{{ t("Ziel / Bezug") }}</th><th>{{ t("Notiz") }}</th><th class="r"></th></tr></thead>
+    <thead><tr><th>#</th><th>{{ t("Spieler:in") }}</th><th>{{ t("Joker") }}</th><th>{{ t("Ziel / Bezug") }}</th><th>{{ t("Eingesetzt") }}</th><th>{{ t("Notiz") }}</th><th class="r"></th></tr></thead>
     <tbody>
     {% for jp in plays %}
       {% set j = jt.get(jp.joker_type_id) %}
@@ -19,12 +19,13 @@
           {% if jp.target_player_id %}<span class="muted">{{ t("Ziel:") }}</span> {{ pm.get(jp.target_player_id, '?') }}<br>{% endif %}
           {% if m %}<span class="muted">{{ t("Spiel:") }}</span> {{ m.home }}–{{ m.away }}{% elif jp.matchday %}<span class="muted">{{ t(competition.matchday_label) }}:</span> {{ jp.matchday }}{% endif %}
         </td>
+        <td class="kickoff">{% if jp.created_at %}{{ (jp.created_at|local).strftime('%d.%m. %H:%M') }}{% endif %}</td>
         <td class="small">{{ jp.note or '—' }}</td>
         <td class="r"><form method="post" onsubmit="return confirm('{{ t('Joker-Eintrag löschen?') }}')">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ jp.id }}"><button class="btn danger sm">×</button></form></td>
       </tr>
     {% endfor %}
-    {% if not plays %}<tr><td colspan="6" class="muted small">{{ t("Noch keine Joker gespielt.") }}</td></tr>{% endif %}
+    {% if not plays %}<tr><td colspan="7" class="muted small">{{ t("Noch keine Joker gespielt.") }}</td></tr>{% endif %}
     </tbody>
   </table>
 </div>
